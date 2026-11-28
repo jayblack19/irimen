@@ -51,7 +51,7 @@ Romský drill s ženským rapem, 11 skladeb v soukromém playlistu Suno: Chas mi
 
 ### Rozpracované
 
-17 tanečních skladeb s větším podílem romštiny. Kontrola našla chybnou romštinu; opravené covery jsou v playlistu „Gypsi Vibe – Upravené texty – ke kontrole“. **Čeká na kontrolu rodilým mluvčím.**
+17 tanečních skladeb s větším podílem romštiny. Kontrola našla chybnou romštinu; opravené covery jsou v playlistu „Gypsi Vibe – Upravené texty – ke kontrole“. **Čeká na poslech a schválení Jiřím.**
 
 ## Publikační rytmus
 
@@ -61,5 +61,5 @@ Romský drill s ženským rapem, 11 skladeb v soukromém playlistu Suno: Chas mi
 
 ## Známá úzká hrdla
 
-- Romština od AI je často chybná, nutná lidská kontrola.
+- Romština od AI bývá chybná, proto ji tým kontroluje už při psaní textu (dvě AI navzájem), ne až po vygenerování v Suno.
 - Připojení ChatGPT k YouTube Studiu přes cloudový prohlížeč často padá. Metricool nemá Gypsi Vibe připojený, vidIQ neumí nahrávat.

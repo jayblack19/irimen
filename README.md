@@ -18,6 +18,6 @@ ChatGPT (osobní účet, včetně režimu Work), Claude, Gemini, Google Flow, Su
 ## Pravidla
 
 1. Nic se nezveřejní, nenahraje ani nepošle bez souhlasu Jiřího.
-2. Romské texty od AI před vydáním kontroluje rodilý mluvčí východoslovenské romštiny.
+2. Romštinu kontroluje tým (Claude a ChatGPT) už při psaní textu, ještě než jde do Suno: textař píše, druhá AI text nezávisle zkontroluje a sporná místa se opraví. Na konečné slovo má Jiří.
 3. Čísla ze Studia se uvádějí s datem a zdrojem.
 4. Komunikace s Jiřím probíhá česky.
