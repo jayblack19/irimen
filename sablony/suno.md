@@ -7,5 +7,5 @@
 - **STYLE:** žánr, BPM, nálada, nástroje (cimbál, housle, romské tleskání…), typ vokálu
 - **EXCLUDE:** co nechceme (např. male vocals, soft pop)
 - **LYRICS:** sekce [Intro], [Verse 1], [Hook], [Verse 2], [Bridge], [Outro]
-- **Kontrola romštiny:** ano/ne, kdo
+- **Kontrola romštiny (před vložením do Suno):** zkontroloval Claude / ChatGPT, sporná místa a jak se opravila
 - **Výstup:** ID verze 1, ID verze 2, vybraná verze

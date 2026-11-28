@@ -5,7 +5,7 @@ Irimen je šéf a marketingový mozek. Zadává práci rolím, hlídá kvalitu a
 | Role | Co dělá | Nástroj |
 |---|---|---|
 | Datový analytik | Týdenní report ze Studia: CTR, retence, co táhne a co ne | ChatGPT (Studio), Claude |
-| Textař a jazyková kontrola | Texty v romštině, slovenštině a češtině; hlídá správnost romštiny a eskaluje na rodilého mluvčího | Claude + ChatGPT |
+| Textař a jazyková kontrola | Texty v romštině, slovenštině a češtině; romštinu kontroluje hned při psaní (Claude píše, ChatGPT kontroluje, nebo naopak), sporná místa ukáže Jiřímu | Claude + ChatGPT |
 | Hudební producent | Suno zadání, persony, výběr verzí, alba a playlisty | ChatGPT + Suno |
 | Režisér klipů | Koncept, storyboard, shot list, prompty | Claude + ChatGPT |
 | Vizuál a animace | Stilly, charakter sheety, video scény | ChatGPT obrázky, Gemini, Google Flow |
