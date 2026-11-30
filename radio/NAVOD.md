@@ -7,7 +7,7 @@ OBS ani nic dalšího není potřeba, ffmpeg je přibalený.
 
 ## Instalace
 
-1. Spusť `GypsiVibeRadio-Setup-1.1.0.exe`.
+1. Spusť `GypsiVibeRadio-Setup-1.1.1.exe`.
 2. Když Windows ukáže modré okno „Systém Windows ochránil váš počítač“, klikni na
    **Další informace** a potom **Přesto spustit**. (Aplikace nemá placený podpis od Microsoftu.)
 3. Klikni na Další, Instalovat, Dokončit. Instalace nepotřebuje heslo správce.

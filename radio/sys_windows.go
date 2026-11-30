@@ -19,7 +19,10 @@ func hideWindow(cmd *exec.Cmd) {
 }
 
 func openPath(p string) {
-	exec.Command("rundll32", "url.dll,FileProtocolHandler", p).Start()
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", p)
+	// the browser / player must outlive the app
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x01000000} // CREATE_BREAKAWAY_FROM_JOB
+	cmd.Start()
 }
 
 // ---- keep the PC awake while broadcasting ----
@@ -134,4 +137,56 @@ func pick(kind, title string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// ---- child processes die with the app (no orphaned ffmpeg after an update) ----
+
+var (
+	procCreateJobObject          = kernel32.NewProc("CreateJobObjectW")
+	procSetInformationJobObject  = kernel32.NewProc("SetInformationJobObject")
+	procAssignProcessToJobObject = kernel32.NewProc("AssignProcessToJobObject")
+	procGetCurrentProcess        = kernel32.NewProc("GetCurrentProcess")
+)
+
+type jobBasicLimit struct {
+	PerProcessUserTimeLimit int64
+	PerJobUserTimeLimit     int64
+	LimitFlags              uint32
+	MinimumWorkingSetSize   uintptr
+	MaximumWorkingSetSize   uintptr
+	ActiveProcessLimit      uint32
+	Affinity                uintptr
+	PriorityClass           uint32
+	SchedulingClass         uint32
+}
+
+type ioCounters struct {
+	ReadOperationCount, WriteOperationCount, OtherOperationCount uint64
+	ReadTransferCount, WriteTransferCount, OtherTransferCount    uint64
+}
+
+type jobExtendedLimit struct {
+	Basic                 jobBasicLimit
+	IoInfo                ioCounters
+	ProcessMemoryLimit    uintptr
+	JobMemoryLimit        uintptr
+	PeakProcessMemoryUsed uintptr
+	PeakJobMemoryUsed     uintptr
+}
+
+func killChildrenWithApp() {
+	job, _, _ := procCreateJobObject.Call(0, 0)
+	if job == 0 {
+		return
+	}
+	var info jobExtendedLimit
+	info.Basic.LimitFlags = 0x2000 | 0x800 // KILL_ON_JOB_CLOSE | BREAKAWAY_OK
+	r, _, _ := procSetInformationJobObject.Call(job, 9, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info))
+	if r == 0 {
+		return
+	}
+	self, _, _ := procGetCurrentProcess.Call()
+	procAssignProcessToJobObject.Call(job, self)
+	// the handle stays open for the life of the app; when the app ends
+	// (even killed by the installer), Windows closes it and ends ffmpeg too
 }

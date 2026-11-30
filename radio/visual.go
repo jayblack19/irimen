@@ -66,16 +66,19 @@ func cacheDir() string {
 
 // writeText replaces a file atomically. drawtext re-reads it every frame,
 // and on Windows the rename can briefly fail while ffmpeg has it open.
+// writeText updates a file that ffmpeg's drawtext re-reads every frame.
+// It writes in place: replacing the file (rename) made ffmpeg on Windows
+// fail with "Permission denied" when it opened the file at that moment,
+// which stopped the encoder.
 func writeText(path, text string) {
-	tmp := path + ".new"
-	if os.WriteFile(tmp, []byte(text), 0o644) != nil {
-		return
+	if text == "" {
+		text = " "
 	}
-	for i := 0; i < 50; i++ {
-		if os.Rename(tmp, path) == nil {
+	for i := 0; i < 20; i++ {
+		if os.WriteFile(path, []byte(text), 0o644) == nil {
 			return
 		}
-		time.Sleep(20 * time.Millisecond)
+		time.Sleep(25 * time.Millisecond)
 	}
 }
 
@@ -145,7 +148,7 @@ func filterGraph(c Config) string {
 			font, file, size, color, x, y, px(2), px(2), extra)
 	}
 	// promo card slides in from the right at the start of every period
-	slide := fmt.Sprintf("'w-tw-%d+(tw+%d)*max(0,1-mod(t,%d)/0.45)'", px(46), px(80), P)
+	slide := fmt.Sprintf("'%d-(tw+%d)*max(0,1-mod(t,%d)/0.45)'", px(52), px(90), P)
 	fade := fmt.Sprintf("min(1,max(0,(%d-mod(t,%d))/0.4))", P, P)
 	texts := []string{
 		dt("Anton-Regular.ttf", "station.txt", px(44), "0xFFC83D", is(36), is(14), ""),
@@ -157,7 +160,7 @@ func filterGraph(c Config) string {
 		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=black@0.55:t=fill", px(126), px(26), px(90), px(44)),
 		dt("DejaVuSans-Bold.ttf", "clock.txt", px(24), "white", "w-"+is(116), is(34), ""),
 		// call to action
-		dt("DejaVuSans-Bold.ttf", "promo.txt", px(23), "white", slide, is(92),
+		dt("DejaVuSans-Bold.ttf", "promo.txt", px(23), "white", slide, "h-"+is(262),
 			fmt.Sprintf(":box=1:boxcolor=0xFF2E93@0.92:boxborderw=%d:alpha='%s'", px(14), fade)),
 		// now playing
 		dt("DejaVuSans-Bold.ttf", "label.txt", px(20), "0xFFC83D", is(38), "h-"+is(196), ""),
@@ -217,11 +220,12 @@ func backgroundImages(c Config) []string {
 func backgroundKey(c Config, imgs []string) string {
 	h := sha1.New()
 	W, H := c.size()
-	fmt.Fprintf(h, "v4|%dx%d|%d|", W, H, c.SlideSeconds)
+	// name + size only, so reinstalling the app keeps the cached slideshow
+	fmt.Fprintf(h, "v5|%dx%d|%d|", W, H, c.SlideSeconds)
 	for _, p := range imgs {
 		st, _ := os.Stat(p)
 		if st != nil {
-			fmt.Fprintf(h, "%s|%d|%d|", p, st.Size(), st.ModTime().Unix())
+			fmt.Fprintf(h, "%s|%d|", filepath.Base(p), st.Size())
 		}
 	}
 	return fmt.Sprintf("%x", h.Sum(nil))[:16]
@@ -242,6 +246,9 @@ func prepareBackground(ctx context.Context, c Config, progress func(string)) (st
 	}
 	out := filepath.Join(cacheDir(), "pozadi_"+backgroundKey(c, imgs)+".mp4")
 	if st, err := os.Stat(out); err == nil && st.Size() > 10000 {
+		return out, nil
+	}
+	if adoptOldBackground(c, imgs, out) {
 		return out, nil
 	}
 	W, H := c.size()
@@ -367,4 +374,45 @@ func renderPreview(c Config, outPng string) error {
 func shadeInput() []string {
 	return []string{"-i", filepath.Join(assetsDir(), "stin.png"),
 		"-loop", "1", "-framerate", "30", "-i", filepath.Join(assetsDir(), "vinyl.png")}
+}
+
+// adoptOldBackground reuses a slideshow rendered by an earlier version
+// when it has the expected size and length (saves minutes after updates).
+func adoptOldBackground(c Config, imgs []string, out string) bool {
+	if c.ImagesDir != "" {
+		return false
+	}
+	W, H := c.size()
+	D := float64(c.SlideSeconds)
+	want := float64(len(imgs))*(D-1) + 1
+	old, _ := filepath.Glob(filepath.Join(cacheDir(), "pozadi_*.mp4"))
+	for _, f := range old {
+		if f == out || strings.HasSuffix(f, ".part.mp4") {
+			continue
+		}
+		cmd := exec.Command(ffprobePath(), "-v", "error", "-select_streams", "v:0",
+			"-show_entries", "stream=width,height:format=duration", "-of", "default=nw=1", f)
+		hideWindow(cmd)
+		b, err := cmd.Output()
+		if err != nil {
+			continue
+		}
+		var w, h int
+		var d float64
+		for _, l := range strings.Split(string(b), "\n") {
+			l = strings.TrimSpace(l)
+			switch {
+			case strings.HasPrefix(l, "width="):
+				w, _ = strconv.Atoi(l[6:])
+			case strings.HasPrefix(l, "height="):
+				h, _ = strconv.Atoi(l[7:])
+			case strings.HasPrefix(l, "duration="):
+				d, _ = strconv.ParseFloat(l[9:], 64)
+			}
+		}
+		if w == W && h == H && d > want-1 && d < want+1 {
+			return os.Rename(f, out) == nil
+		}
+	}
+	return false
 }

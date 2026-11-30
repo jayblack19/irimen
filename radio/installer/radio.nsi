@@ -52,8 +52,9 @@ VIAddVersionKey /LANG=1029 "LegalCopyright" "Gypsi Vibe"
 !insertmacro MUI_LANGUAGE "Czech"
 
 Function .onInit
-  ; zavřít běžící aplikaci, ať jdou soubory přepsat
+  ; zavřít běžící aplikaci (i její ffmpeg), ať jdou soubory přepsat
   nsExec::Exec 'taskkill /IM ${EXE} /F'
+  nsExec::Exec `powershell -NoProfile -Command "Get-Process ffmpeg -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\GypsiVibeRadio\*' } | Stop-Process -Force"`
   Sleep 1500
 FunctionEnd
 

@@ -40,6 +40,7 @@ func main() {
 		openPath(url)
 		return
 	}
+	killChildrenWithApp()
 	st := loadStore()
 	s := &server{st: st, eng: newEngine(st), quit: make(chan struct{})}
 	s.eng.logf("Gypsi Vibe Radio %s spuštěno.", appVersion)
