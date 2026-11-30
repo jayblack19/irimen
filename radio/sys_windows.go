@@ -1,0 +1,137 @@
+//go:build windows
+
+package main
+
+import (
+	"encoding/base64"
+	"errors"
+	"os/exec"
+	"runtime"
+	"strings"
+	"syscall"
+	"unsafe"
+)
+
+const isWindows = true
+
+func hideWindow(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000} // CREATE_NO_WINDOW
+}
+
+func openPath(p string) {
+	exec.Command("rundll32", "url.dll,FileProtocolHandler", p).Start()
+}
+
+// ---- keep the PC awake while broadcasting ----
+
+var (
+	kernel32                    = syscall.NewLazyDLL("kernel32.dll")
+	procSetThreadExecutionState = kernel32.NewProc("SetThreadExecutionState")
+	awakeStop                   chan struct{}
+)
+
+const (
+	esContinuous     = 0x80000000
+	esSystemRequired = 0x00000001
+)
+
+func preventSleep() {
+	if awakeStop != nil {
+		return
+	}
+	awakeStop = make(chan struct{})
+	stop := awakeStop
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		procSetThreadExecutionState.Call(uintptr(esContinuous | esSystemRequired))
+		<-stop
+		procSetThreadExecutionState.Call(uintptr(esContinuous))
+	}()
+}
+
+func allowSleep() {
+	if awakeStop != nil {
+		close(awakeStop)
+		awakeStop = nil
+	}
+}
+
+// ---- DPAPI: the stream key is encrypted for this Windows user only ----
+
+var (
+	crypt32                = syscall.NewLazyDLL("crypt32.dll")
+	procCryptProtectData   = crypt32.NewProc("CryptProtectData")
+	procCryptUnprotectData = crypt32.NewProc("CryptUnprotectData")
+	procLocalFree          = kernel32.NewProc("LocalFree")
+)
+
+type dataBlob struct {
+	cbData uint32
+	pbData *byte
+}
+
+func newBlob(d []byte) *dataBlob {
+	if len(d) == 0 {
+		return &dataBlob{}
+	}
+	return &dataBlob{cbData: uint32(len(d)), pbData: &d[0]}
+}
+
+func (b *dataBlob) bytes() []byte {
+	out := make([]byte, b.cbData)
+	copy(out, unsafe.Slice(b.pbData, b.cbData))
+	return out
+}
+
+func protect(s string) (string, error) {
+	var out dataBlob
+	in := newBlob([]byte(s))
+	r, _, err := procCryptProtectData.Call(uintptr(unsafe.Pointer(in)), 0, 0, 0, 0, 0x1, uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return "", err
+	}
+	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
+	return "dpapi:" + base64.StdEncoding.EncodeToString(out.bytes()), nil
+}
+
+func unprotect(s string) (string, error) {
+	if !strings.HasPrefix(s, "dpapi:") {
+		return "", errors.New("neznámý formát klíče")
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(s, "dpapi:"))
+	if err != nil {
+		return "", err
+	}
+	var out dataBlob
+	in := newBlob(raw)
+	r, _, err := procCryptUnprotectData.Call(uintptr(unsafe.Pointer(in)), 0, 0, 0, 0, 0x1, uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return "", err
+	}
+	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
+	return string(out.bytes()), nil
+}
+
+// ---- native pickers (PowerShell + WinForms, always on top) ----
+
+func pick(kind, title string) (string, error) {
+	title = strings.ReplaceAll(title, "'", "")
+	var ps string
+	head := `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true;ShowInTaskbar=$false;WindowState='Minimized'}; $o.Show(); $o.Activate(); `
+	switch kind {
+	case "folder":
+		ps = head + `$d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description='` + title + `'; $d.ShowNewFolderButton=$true; if($d.ShowDialog($o) -eq 'OK'){ $d.SelectedPath }`
+	case "video":
+		ps = head + `$d=New-Object System.Windows.Forms.OpenFileDialog; $d.Title='` + title + `'; $d.Filter='Video (*.mp4;*.mov;*.mkv;*.webm)|*.mp4;*.mov;*.mkv;*.webm'; if($d.ShowDialog($o) -eq 'OK'){ $d.FileName }`
+	default:
+		return "", errors.New("neznámý výběr")
+	}
+	cmd := exec.Command("powershell", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", ps)
+	hideWindow(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}

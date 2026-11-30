@@ -21,3 +21,7 @@ ChatGPT (osobní účet, včetně režimu Work), Claude, Gemini, Google Flow, Su
 2. Romštinu kontroluje tým (Claude a ChatGPT) už při psaní textu, ještě než jde do Suno: textař píše, druhá AI text nezávisle zkontroluje a sporná místa se opraví. Na konečné slovo má Jiří.
 3. Čísla ze Studia se uvádějí s datem a zdrojem.
 4. Komunikace s Jiřím probíhá česky.
+
+## Gypsi Vibe Radio
+
+[radio/](radio/): aplikace pro Windows, která pouští písničky jako nonstop živé vysílání na YouTube (bez OBS). Návod: [radio/NAVOD.md](radio/NAVOD.md). Instalačka se sestaví příkazem `radio/build.sh`.

@@ -1,0 +1,23 @@
+1 ICON "../assets/ikona.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040504B0"
+    BEGIN
+      VALUE "CompanyName", "Gypsi Vibe"
+      VALUE "FileDescription", "Gypsi Vibe Radio"
+      VALUE "FileVersion", "1.0.0"
+      VALUE "ProductName", "Gypsi Vibe Radio"
+      VALUE "ProductVersion", "1.0.0"
+      VALUE "OriginalFilename", "GypsiVibeRadio.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0405, 1200
+  END
+END
