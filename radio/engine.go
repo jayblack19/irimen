@@ -179,7 +179,7 @@ func (e *Engine) run(ctx context.Context, c Config, mode, key string) {
 	e.mu.Lock()
 	e.trackCount = pl.Count()
 	e.mu.Unlock()
-	e.logf("Ve složce je %d písní. Pořadí: %s.", e.trackCount, map[bool]string{true: "náhodně", false: "podle názvu"}[c.Shuffle])
+	e.logf("Ve složce je %d písní. Pořadí: %s.", e.trackCount, map[bool]string{true: "náhodně", false: "podle názvu"}[c.Shuffle]+map[bool]string{true: ", v blocích podle stylů (podsložek)", false: ""}[c.StyleBlocks])
 
 	chunks := make(chan chunk, 250) // ~5 s of audio
 	go e.produce(ctx, c, pl, chunks)
@@ -311,6 +311,11 @@ func (e *Engine) announce(c Config, tr *Track, pl *Playlist) {
 	}
 	next := pl.PeekTitle()
 	writeText(filepath.Join(rd, "np.txt"), clip(tr.Title, 44))
+	label := "TEĎ HRAJE"
+	if tr.Style != "" {
+		label += "  •  " + strings.ToUpper(clip(tr.Style, 40))
+	}
+	writeText(filepath.Join(rd, "label.txt"), label)
 	if next != "" {
 		writeText(filepath.Join(rd, "next.txt"), "Další: "+clip(next, 70))
 	} else {
@@ -324,7 +329,11 @@ func (e *Engine) announce(c Config, tr *Track, pl *Playlist) {
 		e.history = e.history[:100]
 	}
 	e.mu.Unlock()
-	e.logf("Hraje: %s", tr.Title)
+	if tr.Style != "" {
+		e.logf("Hraje (%s): %s", tr.Style, tr.Title)
+	} else {
+		e.logf("Hraje: %s", tr.Title)
+	}
 	f, err := os.OpenFile(filepath.Join(dataDir(), "historie.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err == nil {
 		fmt.Fprintf(f, "%s\t%s\n", time.Now().Format("2006-01-02 15:04:05"), tr.Title)

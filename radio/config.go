@@ -9,7 +9,7 @@ import (
 
 const (
 	appName       = "GypsiVibeRadio"
-	appVersion    = "1.0.1"
+	appVersion    = "1.0.2"
 	listenAddr    = "127.0.0.1:47811"
 	defaultRTMP   = "rtmp://a.rtmp.youtube.com/live2"
 	defaultName   = "GYPSI VIBE RADIO"
@@ -32,6 +32,8 @@ type Config struct {
 	Shuffle      bool   `json:"shuffle"`
 	Normalize    bool   `json:"normalize"`
 	AutoStart    bool   `json:"autoStart"`
+	StyleBlocks  bool   `json:"styleBlocks"`
+	BlockSize    int    `json:"blockSize"`
 	RTMPURL      string `json:"rtmpUrl"`
 	StreamKeyEnc string `json:"streamKeyEnc,omitempty"`
 }
@@ -46,6 +48,8 @@ func defaultConfig() Config {
 		Shuffle:      true,
 		Normalize:    true,
 		RTMPURL:      defaultRTMP,
+		StyleBlocks:  true,
+		BlockSize:    4,
 	}
 }
 
@@ -56,6 +60,9 @@ func (c *Config) fix() {
 	}
 	if c.SlideSeconds > 120 {
 		c.SlideSeconds = 120
+	}
+	if c.BlockSize < 1 {
+		c.BlockSize = d.BlockSize
 	}
 	if c.JingleEvery < 0 {
 		c.JingleEvery = 0

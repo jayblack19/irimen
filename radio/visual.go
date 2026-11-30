@@ -103,6 +103,7 @@ func prepareOverlayFiles(c Config) error {
 	if _, err := os.Stat(filepath.Join(rd, "np.txt")); err != nil {
 		writeText(filepath.Join(rd, "np.txt"), clip(c.StationName, 44))
 	}
+	writeText(filepath.Join(rd, "label.txt"), "TEĎ HRAJE")
 	if _, err := os.Stat(filepath.Join(rd, "next.txt")); err != nil {
 		writeText(filepath.Join(rd, "next.txt"), " ")
 	}
@@ -136,7 +137,7 @@ func filterGraph(c Config) string {
 		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=0xE0192E@0.92:t=fill", px(170), px(26), px(134), px(44)),
 		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='ŽIVĚ':fontsize=%d:fontcolor=white:x=w-%d:y=%d", px(24), px(122), px(34)),
 		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='●':fontsize=%d:fontcolor=white:alpha='0.35+0.65*abs(sin(t*2.6))':x=w-%d:y=%d", px(24), px(156), px(33)),
-		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='TEĎ HRAJE':fontsize=%d:fontcolor=0xFFC83D:shadowcolor=black@0.8:shadowx=2:shadowy=2:x=%d:y=h-%d", px(20), px(38), px(170)),
+		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:textfile=label.txt:reload=1:expansion=none:fontsize=%d:fontcolor=0xFFC83D:shadowcolor=black@0.8:shadowx=2:shadowy=2:x=%d:y=h-%d", px(20), px(38), px(170)),
 		dt("Anton-Regular.ttf", "np.txt", px(54), "white", strconv.Itoa(px(36)), "h-"+strconv.Itoa(px(144)), ""),
 		dt("DejaVuSans-Bold.ttf", "next.txt", px(18), "0xDDDDDD", strconv.Itoa(px(38)), "h-"+strconv.Itoa(px(70)), ""),
 	}

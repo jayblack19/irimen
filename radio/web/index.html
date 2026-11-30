@@ -126,6 +126,8 @@
     <div class="checks">
       <label><input type="checkbox" id="shuffle"> Hrát náhodně (shuffle)</label>
       <label><input type="checkbox" id="normalize"> Vyrovnat hlasitost písní</label>
+      <label><input type="checkbox" id="styleBlocks"> Hrát v blocích podle stylů (každá podsložka = jeden styl, např. „1 Balady“, „2 Čardáš“)</label>
+      <label style="margin-left:28px">Písní v jednom bloku: <input type="number" id="blockSize" min="1" max="30" style="width:80px"></label>
       <label><input type="checkbox" id="autoStart"> Po zapnutí počítače začít vysílat samo (když jsi při instalaci zaškrtl „Spouštět s Windows“)</label>
     </div>
 
@@ -155,8 +157,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl"];
-const checks = ["shuffle","normalize","autoStart"];
+const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize"];
+const checks = ["shuffle","normalize","autoStart","styleBlocks"];
 let loaded = false, dirty = false, lastState = "";
 
 function toast(msg, info) {
@@ -191,6 +193,7 @@ function collect() {
   fields.forEach(f => c[f] = $(f).value.trim());
   c.slideSeconds = parseInt(c.slideSeconds) || 20;
   c.jingleEvery = parseInt(c.jingleEvery) || 0;
+  c.blockSize = parseInt(c.blockSize) || 4;
   checks.forEach(f => c[f] = $(f).checked);
   c.streamKey = $("streamKey").value.trim();
   return c;

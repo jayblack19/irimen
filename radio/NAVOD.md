@@ -7,7 +7,7 @@ OBS ani nic dalšího není potřeba, ffmpeg je přibalený.
 
 ## Instalace
 
-1. Spusť `GypsiVibeRadio-Setup-1.0.1.exe`.
+1. Spusť `GypsiVibeRadio-Setup-1.0.2.exe`.
 2. Když Windows ukáže modré okno „Systém Windows ochránil váš počítač“, klikni na
    **Další informace** a potom **Přesto spustit**. (Aplikace nemá placený podpis od Microsoftu.)
 3. Klikni na Další, Instalovat, Dokončit. Instalace nepotřebuje heslo správce.
@@ -30,6 +30,8 @@ Otevře se ovládací panel v prohlížeči (adresa `http://127.0.0.1:47811`, b�
 ## Co aplikace umí
 
 - Hraje dokola, náhodně (shuffle) nebo podle názvu, a vyrovnává hlasitost písní.
+- **Bloky podle stylů**: každá podsložka ve složce s hudbou je jeden styl (např. `1 Balady`, `2 Čardáš`, `3 Party`).
+  Styly se střídají po blocích (výchozí 4 písně) a na obrazovce je vidět „TEĎ HRAJE • ČARDÁŠ“.
 - Název písně bere z ID3 tagu (umělec – název), jinak z názvu souboru.
 - Když spadne internet, sama se znovu připojí (3 s, 6 s, 12 s … max. 1 min).
 - Dokud vysílá, nenechá počítač usnout.

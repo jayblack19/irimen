@@ -21,6 +21,7 @@ type Track struct {
 	Path   string `json:"path"`
 	Title  string `json:"title"`
 	Jingle bool   `json:"jingle"`
+	Style  string `json:"style"`
 }
 
 func scanFiles(dir string, ext map[string]bool) []string {
@@ -54,12 +55,15 @@ type Playlist struct {
 	titles      map[string]string
 	rnd         *rand.Rand
 	total       int
+	styles      bool
+	blockSize   int
 }
 
 func newPlaylist(c Config) *Playlist {
 	return &Playlist{
 		musicDir: c.MusicDir, jingleDir: c.JingleDir, jingleEvery: c.JingleEvery,
 		shuffle: c.Shuffle, titles: map[string]string{},
+		styles: c.StyleBlocks, blockSize: c.BlockSize,
 		rnd: rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 }
@@ -72,13 +76,71 @@ func (p *Playlist) refill() {
 	if len(files) == 0 {
 		return
 	}
-	if p.shuffle {
-		p.rnd.Shuffle(len(files), func(i, j int) { files[i], files[j] = files[j], files[i] })
-		if len(files) > 1 && files[0] == p.last {
-			files[0], files[len(files)-1] = files[len(files)-1], files[0]
+	shuffle := func(f []string) {
+		if p.shuffle {
+			p.rnd.Shuffle(len(f), func(i, j int) { f[i], f[j] = f[j], f[i] })
 		}
 	}
-	p.queue = files
+	if !p.styles {
+		shuffle(files)
+		p.queue = files
+	} else {
+		// blocks by style: each first-level subfolder is one style,
+		// styles take turns in folder-name order, blockSize songs at a time
+		groups := map[string][]string{}
+		var names []string
+		for _, f := range files {
+			s := styleOf(p.musicDir, f)
+			if _, ok := groups[s]; !ok {
+				names = append(names, s)
+			}
+			groups[s] = append(groups[s], f)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			shuffle(groups[n])
+		}
+		bs := p.blockSize
+		if bs < 1 {
+			bs = 4
+		}
+		var q []string
+		for len(q) < len(files) {
+			for _, n := range names {
+				g := groups[n]
+				k := bs
+				if k > len(g) {
+					k = len(g)
+				}
+				q = append(q, g[:k]...)
+				groups[n] = g[k:]
+			}
+		}
+		p.queue = q
+	}
+	if len(p.queue) > 1 && p.queue[0] == p.last {
+		p.queue[0], p.queue[1] = p.queue[1], p.queue[0]
+	}
+}
+
+// styleOf returns the first-level subfolder (the style) of a song, "" for songs in the root.
+func styleOf(root, f string) string {
+	rel, err := filepath.Rel(root, f)
+	if err != nil {
+		return ""
+	}
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[0]
+}
+
+var styleNum = regexp.MustCompile(`^\s*\d{1,3}[\s\-._)]+`)
+
+func styleLabel(s string) string {
+	s = styleNum.ReplaceAllString(s, "")
+	return strings.TrimSpace(strings.ReplaceAll(s, "_", " "))
 }
 
 func (p *Playlist) Count() int {
@@ -110,7 +172,7 @@ func (p *Playlist) Next() *Track {
 			}
 			p.last = f
 			p.sinceJingle++
-			return &Track{Path: f, Title: p.title(f)}
+			return &Track{Path: f, Title: p.title(f), Style: styleLabel(styleOf(p.musicDir, f))}
 		}
 	}
 	return nil
