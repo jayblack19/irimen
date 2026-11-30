@@ -313,16 +313,16 @@ func (e *Engine) announce(c Config, tr *Track, pl *Playlist) {
 		return // keep the song title on screen during a jingle
 	}
 	next := pl.PeekTitle()
-	writeText(filepath.Join(rd, "np.txt"), clip(tr.Title, 34))
+	updateText(filepath.Join(rd, "np.txt"), clip(tr.Title, 34))
 	label := "TEĎ HRAJE"
 	if tr.Style != "" {
 		label += "  •  " + strings.ToUpper(clip(tr.Style, 40))
 	}
-	writeText(filepath.Join(rd, "label.txt"), label)
+	updateText(filepath.Join(rd, "label.txt"), label)
 	if next != "" {
-		writeText(filepath.Join(rd, "next.txt"), "Další: "+clip(next, 70))
+		updateText(filepath.Join(rd, "next.txt"), "Další: "+clip(next, 70))
 	} else {
-		writeText(filepath.Join(rd, "next.txt"), " ")
+		updateText(filepath.Join(rd, "next.txt"), " ")
 	}
 	e.mu.Lock()
 	e.now = *tr
@@ -507,30 +507,21 @@ func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
 	rd := runDir()
 	t := time.NewTicker(250 * time.Millisecond)
 	defer t.Stop()
-	lastPromo, lastClock, lastBar, lastTime := -1, "", "", ""
-	P := time.Duration(c.PromoSeconds) * time.Second
+	lastClock, lastBar, lastTime := "", "", ""
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
-		if n := len(c.Promos); n > 0 {
-			// the picture runs ~0.5 s ahead of the wall clock (audio lead)
-			idx := int((time.Since(start)+600*time.Millisecond)/P) % n
-			if idx != lastPromo {
-				writeText(filepath.Join(rd, "promo.txt"), clip(c.Promos[idx], 60))
-				lastPromo = idx
-			}
-		}
 		if ck := time.Now().Format("15:04"); ck != lastClock {
-			writeText(filepath.Join(rd, "clock.txt"), ck)
+			updateText(filepath.Join(rd, "clock.txt"), ck)
 			lastClock = ck
 		}
 		pos := float64(e.posBytes.Load())/bytesPerS - audioLead.Seconds()
 		dur := float64(e.curDurMs.Load()) / 1000
 		if bar := progressBar(pos, dur); bar != lastBar {
-			writeText(filepath.Join(rd, "barfg.txt"), bar)
+			updateText(filepath.Join(rd, "barfg.txt"), bar)
 			lastBar = bar
 		}
 		tm := mmss(pos)
@@ -538,7 +529,7 @@ func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
 			tm += " / " + mmss(dur)
 		}
 		if tm != lastTime {
-			writeText(filepath.Join(rd, "time.txt"), tm)
+			updateText(filepath.Join(rd, "time.txt"), tm)
 			lastTime = tm
 		}
 	}

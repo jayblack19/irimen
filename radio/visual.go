@@ -64,19 +64,56 @@ func cacheDir() string {
 	return d
 }
 
-// writeText replaces a file atomically. drawtext re-reads it every frame,
-// and on Windows the rename can briefly fail while ffmpeg has it open.
-// writeText updates a file that ffmpeg's drawtext re-reads every frame.
-// It writes in place: replacing the file (rename) made ffmpeg on Windows
-// fail with "Permission denied" when it opened the file at that moment,
-// which stopped the encoder.
-func writeText(path, text string) {
+// Text files that ffmpeg's drawtext re-reads every frame (reload=1).
+// On Windows ffmpeg memory-maps the file for each read. Replacing it
+// (rename) failed with "Permission denied", and rewriting it truncated it
+// to zero bytes for a moment ("could not be read or is empty"); both
+// stopped the encoder. So every such file has a fixed size: it is created
+// once, before ffmpeg starts, padded with spaces, and later updates only
+// overwrite its bytes in place. It is never emptied, shrunk or replaced.
+var textSlots = map[string]int{
+	"np.txt": 192, "label.txt": 160, "next.txt": 352,
+	"barfg.txt": 128, "time.txt": 32, "clock.txt": 8,
+}
+
+func padText(name, text string) []byte {
 	if text == "" {
 		text = " "
 	}
+	n, ok := textSlots[name]
+	if !ok {
+		return []byte(text)
+	}
+	b := []byte(text)
+	for len(b) > n { // cut on a rune boundary
+		r := []rune(string(b))
+		b = []byte(string(r[:len(r)-1]))
+	}
+	out := make([]byte, n)
+	copy(out, b)
+	for i := len(b); i < n; i++ {
+		out[i] = ' '
+	}
+	return out
+}
+
+// writeText creates or replaces a text file. Only call it while no
+// encoder is running (prepareOverlayFiles).
+func writeText(path, text string) {
+	os.WriteFile(path, padText(filepath.Base(path), text), 0o644)
+}
+
+// updateText changes a fixed-size text file while ffmpeg reads it.
+func updateText(path, text string) {
+	b := padText(filepath.Base(path), text)
 	for i := 0; i < 20; i++ {
-		if os.WriteFile(path, []byte(text), 0o644) == nil {
-			return
+		f, err := os.OpenFile(path, os.O_WRONLY, 0)
+		if err == nil {
+			_, err = f.WriteAt(b, 0)
+			f.Close()
+			if err == nil {
+				return
+			}
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
@@ -103,21 +140,25 @@ func prepareOverlayFiles(c Config) error {
 	}
 	writeText(filepath.Join(rd, "station.txt"), clip(strings.ToUpper(c.StationName), 32))
 	writeText(filepath.Join(rd, "tagline.txt"), clip(c.Tagline, 60))
-	if _, err := os.Stat(filepath.Join(rd, "np.txt")); err != nil {
-		writeText(filepath.Join(rd, "np.txt"), clip(c.StationName, 44))
+	np := clip(c.StationName, 44)
+	if b, err := os.ReadFile(filepath.Join(rd, "np.txt")); err == nil && strings.TrimSpace(string(b)) != "" {
+		np = strings.TrimSpace(string(b))
 	}
+	writeText(filepath.Join(rd, "np.txt"), np)
 	writeText(filepath.Join(rd, "label.txt"), "TEĎ HRAJE")
 	writeText(filepath.Join(rd, "barfg.txt"), " ")
 	writeText(filepath.Join(rd, "time.txt"), " ")
 	writeText(filepath.Join(rd, "clock.txt"), time.Now().Format("15:04"))
-	promo := " "
-	if len(c.Promos) > 0 {
-		promo = clip(c.Promos[0], 60)
+	// calls to action are static files, one per line of the list;
+	// the filter graph shows them in turn (no reloading)
+	for i, p := range c.Promos {
+		writeText(filepath.Join(rd, fmt.Sprintf("promo%d.txt", i)), clip(p, 60))
 	}
-	writeText(filepath.Join(rd, "promo.txt"), promo)
-	if _, err := os.Stat(filepath.Join(rd, "next.txt")); err != nil {
-		writeText(filepath.Join(rd, "next.txt"), " ")
+	nx := " "
+	if b, err := os.ReadFile(filepath.Join(rd, "next.txt")); err == nil && strings.TrimSpace(string(b)) != "" {
+		nx = strings.TrimSpace(string(b))
 	}
+	writeText(filepath.Join(rd, "next.txt"), nx)
 	return nil
 }
 
@@ -159,9 +200,6 @@ func filterGraph(c Config) string {
 		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='●':fontsize=%d:fontcolor=white:alpha='0.35+0.65*abs(sin(t*2.6))':x=w-%d:y=%d", px(24), px(240), px(33)),
 		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=black@0.55:t=fill", px(126), px(26), px(90), px(44)),
 		dt("DejaVuSans-Bold.ttf", "clock.txt", px(24), "white", "w-"+is(116), is(34), ""),
-		// call to action
-		dt("DejaVuSans-Bold.ttf", "promo.txt", px(23), "white", slide, "h-"+is(262),
-			fmt.Sprintf(":box=1:boxcolor=0xFF2E93@0.92:boxborderw=%d:alpha='%s'", px(14), fade)),
 		// now playing
 		dt("DejaVuSans-Bold.ttf", "label.txt", px(20), "0xFFC83D", is(38), "h-"+is(196), ""),
 		dt("Anton-Regular.ttf", "np.txt", px(54), "white", is(36), "h-"+is(170), ""),
@@ -169,6 +207,13 @@ func filterGraph(c Config) string {
 		fmt.Sprintf("drawbox=x=%d:y=ih-%d:w=%d:h=%d:color=white@0.30:t=fill", px(40), px(71), px(barLen*12.3), px(4)),
 		dt("DejaVuSans-Bold.ttf", "barfg.txt", px(16), "0xFFC83D", is(38), "h-"+is(70), ""),
 		dt("DejaVuSans-Bold.ttf", "time.txt", px(16), "white", is(40+barLen*12.3+16), "h-"+is(70), ""),
+	}
+	// call to action: one static file per promo, each shown in its turn
+	n := len(c.Promos)
+	for i := 0; i < n; i++ {
+		texts = append(texts, strings.Replace(dt("DejaVuSans-Bold.ttf", fmt.Sprintf("promo%d.txt", i), px(23), "white", slide, "h-"+is(262),
+			fmt.Sprintf(":box=1:boxcolor=0xFF2E93@0.92:boxborderw=%d:alpha='%s':enable='gte(mod(t,%d),%d)*lt(mod(t,%d),%d)'", px(14), fade, P*n, P*i, P*n, P*(i+1))),
+			":reload=1", "", 1))
 	}
 	g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
 	return strings.Join(g, ";")

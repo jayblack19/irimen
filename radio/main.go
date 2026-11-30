@@ -41,6 +41,8 @@ func main() {
 		return
 	}
 	killChildrenWithApp()
+	killStaleFFmpeg()
+	adoptSandboxData(dataDir())
 	st := loadStore()
 	s := &server{st: st, eng: newEngine(st), quit: make(chan struct{})}
 	s.eng.logf("Gypsi Vibe Radio %s spuštěno.", appVersion)

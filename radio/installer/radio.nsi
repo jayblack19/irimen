@@ -54,7 +54,7 @@ VIAddVersionKey /LANG=1029 "LegalCopyright" "Gypsi Vibe"
 Function .onInit
   ; zavřít běžící aplikaci (i její ffmpeg), ať jdou soubory přepsat
   nsExec::Exec 'taskkill /IM ${EXE} /F'
-  nsExec::Exec `powershell -NoProfile -Command "Get-Process ffmpeg -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\GypsiVibeRadio\*' } | Stop-Process -Force"`
+  nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process -Filter \"Name='ffmpeg.exe'\" | Where-Object { $$_.CommandLine -like '*GypsiVibeRadio*' -or $$_.ExecutablePath -like '*GypsiVibeRadio*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
   Sleep 1500
 FunctionEnd
 

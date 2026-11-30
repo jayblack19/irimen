@@ -5,10 +5,14 @@ package main
 import (
 	"encoding/base64"
 	"errors"
+	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -189,4 +193,71 @@ func killChildrenWithApp() {
 	procAssignProcessToJobObject.Call(job, self)
 	// the handle stays open for the life of the app; when the app ends
 	// (even killed by the installer), Windows closes it and ends ffmpeg too
+}
+
+// ---- leftovers from an earlier run ----
+
+const killStaleFFmpegPS = `Get-CimInstance Win32_Process -Filter "Name='ffmpeg.exe'" | Where-Object { $_.CommandLine -like '*GypsiVibeRadio*' -or $_.ExecutablePath -like '*GypsiVibeRadio*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`
+
+// killStaleFFmpeg ends ffmpeg processes an older copy of the app left
+// running (they keep sending to YouTube and block the new stream).
+func killStaleFFmpeg() {
+	cmd := exec.Command("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", killStaleFFmpegPS)
+	hideWindow(cmd)
+	cmd.Run()
+}
+
+// adoptSandboxData: when the app was set up from inside a packaged app
+// (for example a remote helper running in the Claude desktop app), Windows
+// kept its settings in that app's private copy of AppData. A normal start
+// (Start menu, after a reboot) would not see them, so copy them over.
+func adoptSandboxData(dst string) {
+	matches, _ := filepath.Glob(filepath.Join(os.Getenv("LOCALAPPDATA"), "Packages", "*", "LocalCache", "Roaming", appName, "config.json"))
+	var src string
+	var srcInfo os.FileInfo
+	for _, m := range matches {
+		if fi, err := os.Stat(m); err == nil && (srcInfo == nil || fi.ModTime().After(srcInfo.ModTime())) {
+			src, srcInfo = m, fi
+		}
+	}
+	if src == "" {
+		return
+	}
+	dstCfg := filepath.Join(dst, "config.json")
+	if fi, err := os.Stat(dstCfg); err == nil {
+		if os.SameFile(fi, srcInfo) || !srcInfo.ModTime().After(fi.ModTime().Add(2*time.Second)) {
+			return
+		}
+	}
+	srcDir := filepath.Dir(src)
+	copyFile(src, dstCfg)
+	copyFile(filepath.Join(srcDir, "historie.txt"), filepath.Join(dst, "historie.txt"))
+	vids, _ := filepath.Glob(filepath.Join(srcDir, "cache", "*.mp4"))
+	for _, v := range vids {
+		t := filepath.Join(dst, "cache", filepath.Base(v))
+		if _, err := os.Stat(t); err != nil {
+			os.MkdirAll(filepath.Dir(t), 0o755)
+			copyFile(v, t)
+		}
+	}
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := dst + ".kopie"
+	out, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	out.Close()
+	return os.Rename(tmp, dst)
 }

@@ -31,4 +31,6 @@ func unprotect(s string) (string, error) {
 func pick(kind, title string) (string, error) {
 	return "", errors.New("výběr složky funguje jen ve Windows, napiš cestu ručně")
 }
-func killChildrenWithApp() {}
+func killChildrenWithApp()    {}
+func killStaleFFmpeg()        {}
+func adoptSandboxData(string) {}
