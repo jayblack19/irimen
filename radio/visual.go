@@ -104,45 +104,99 @@ func prepareOverlayFiles(c Config) error {
 		writeText(filepath.Join(rd, "np.txt"), clip(c.StationName, 44))
 	}
 	writeText(filepath.Join(rd, "label.txt"), "TEĎ HRAJE")
+	writeText(filepath.Join(rd, "barfg.txt"), " ")
+	writeText(filepath.Join(rd, "time.txt"), " ")
+	writeText(filepath.Join(rd, "clock.txt"), time.Now().Format("15:04"))
+	promo := " "
+	if len(c.Promos) > 0 {
+		promo = clip(c.Promos[0], 60)
+	}
+	writeText(filepath.Join(rd, "promo.txt"), promo)
 	if _, err := os.Stat(filepath.Join(rd, "next.txt")); err != nil {
 		writeText(filepath.Join(rd, "next.txt"), " ")
 	}
 	return nil
 }
 
-// filterGraph builds the live look: background, gold/pink waveform,
-// station name, pulsing LIVE badge and now-playing / next lines.
-// Input 0 = audio, input 1 = background video, input 2 = shade overlay (stin.png).
+// filterGraph builds the live radio look: background slideshow, rotating
+// vinyl, station name, pulsing LIVE badge with clock, sliding calls to
+// action, now playing (style, title, next), song progress bar, waveform.
+// Inputs: 0 audio, 1 background video, 2 shade (stin.png), 3 vinyl.png.
 func filterGraph(c Config) string {
 	W, H := c.size()
 	s := float64(H) / 720.0
 	px := func(v float64) int { return int(v*s + 0.5) }
-	waveH := px(44)
+	is := func(v float64) string { return strconv.Itoa(px(v)) }
+	waveH := px(30)
+	vin := px(200)
+	P := c.PromoSeconds
 	g := []string{
 		fmt.Sprintf("[1:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=30,scale=out_range=tv,format=yuv420p[bg0]", W, H, W, H),
 		"[0:a]asplit=2[aout][aviz]",
 		fmt.Sprintf("[aviz]showwaves=s=%dx%d:mode=cline:rate=30:scale=sqrt:draw=full:colors=0xFFC83D|0xFF4FA3,format=rgba,colorchannelmixer=aa=0.7[wave]", W, waveH),
 		fmt.Sprintf("[2:v]scale=%d:%d,format=rgba[shade]", W, H),
+		fmt.Sprintf("[3:v]scale=%d:%d,format=rgba,rotate=a='t*0.9':c=none:ow=iw:oh=ih[vinyl]", vin, vin),
 		"[bg0][shade]overlay=0:0:eof_action=repeat:format=auto[bg1]",
-		fmt.Sprintf("[bg1][wave]overlay=x=0:y=H-h-%d:format=auto[bg2]", px(4)),
+		fmt.Sprintf("[bg1][vinyl]overlay=x=W-w-%d:y=H-h-%d:format=auto[bg1b]", px(34), px(48)),
+		fmt.Sprintf("[bg1b][wave]overlay=x=0:y=H-h:format=auto[bg2]"),
 	}
 	dt := func(font, file string, size int, color string, x, y string, extra string) string {
 		return fmt.Sprintf("drawtext=fontfile=%s:textfile=%s:reload=1:expansion=none:fontsize=%d:fontcolor=%s:x=%s:y=%s:shadowcolor=black@0.7:shadowx=%d:shadowy=%d%s",
 			font, file, size, color, x, y, px(2), px(2), extra)
 	}
+	// promo card slides in from the right at the start of every period
+	slide := fmt.Sprintf("'w-tw-%d+(tw+%d)*max(0,1-mod(t,%d)/0.45)'", px(46), px(80), P)
+	fade := fmt.Sprintf("min(1,max(0,(%d-mod(t,%d))/0.4))", P, P)
 	texts := []string{
-		dt("Anton-Regular.ttf", "station.txt", px(44), "0xFFC83D", strconv.Itoa(px(36)), strconv.Itoa(px(14)), ""),
-		dt("DejaVuSans-Bold.ttf", "tagline.txt", px(19), "white", strconv.Itoa(px(38)), strconv.Itoa(px(66)), ""),
-		// LIVE badge (static box) + pulsing dot
-		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=0xE0192E@0.92:t=fill", px(170), px(26), px(134), px(44)),
-		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='ŽIVĚ':fontsize=%d:fontcolor=white:x=w-%d:y=%d", px(24), px(122), px(34)),
-		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='●':fontsize=%d:fontcolor=white:alpha='0.35+0.65*abs(sin(t*2.6))':x=w-%d:y=%d", px(24), px(156), px(33)),
-		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:textfile=label.txt:reload=1:expansion=none:fontsize=%d:fontcolor=0xFFC83D:shadowcolor=black@0.8:shadowx=2:shadowy=2:x=%d:y=h-%d", px(20), px(38), px(170)),
-		dt("Anton-Regular.ttf", "np.txt", px(54), "white", strconv.Itoa(px(36)), "h-"+strconv.Itoa(px(144)), ""),
-		dt("DejaVuSans-Bold.ttf", "next.txt", px(18), "0xDDDDDD", strconv.Itoa(px(38)), "h-"+strconv.Itoa(px(70)), ""),
+		dt("Anton-Regular.ttf", "station.txt", px(44), "0xFFC83D", is(36), is(14), ""),
+		dt("DejaVuSans-Bold.ttf", "tagline.txt", px(19), "white", is(38), is(66), ""),
+		// LIVE badge + pulsing dot + clock
+		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=0xE0192E@0.92:t=fill", px(250), px(26), px(124), px(44)),
+		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='ŽIVĚ':fontsize=%d:fontcolor=white:x=w-%d:y=%d", px(24), px(206), px(34)),
+		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='●':fontsize=%d:fontcolor=white:alpha='0.35+0.65*abs(sin(t*2.6))':x=w-%d:y=%d", px(24), px(240), px(33)),
+		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=black@0.55:t=fill", px(126), px(26), px(90), px(44)),
+		dt("DejaVuSans-Bold.ttf", "clock.txt", px(24), "white", "w-"+is(116), is(34), ""),
+		// call to action
+		dt("DejaVuSans-Bold.ttf", "promo.txt", px(23), "white", slide, is(92),
+			fmt.Sprintf(":box=1:boxcolor=0xFF2E93@0.92:boxborderw=%d:alpha='%s'", px(14), fade)),
+		// now playing
+		dt("DejaVuSans-Bold.ttf", "label.txt", px(20), "0xFFC83D", is(38), "h-"+is(196), ""),
+		dt("Anton-Regular.ttf", "np.txt", px(54), "white", is(36), "h-"+is(170), ""),
+		dt("DejaVuSans-Bold.ttf", "next.txt", px(18), "0xDDDDDD", is(38), "h-"+is(98), ""),
+		fmt.Sprintf("drawbox=x=%d:y=ih-%d:w=%d:h=%d:color=white@0.30:t=fill", px(40), px(71), px(barLen*12.3), px(4)),
+		dt("DejaVuSans-Bold.ttf", "barfg.txt", px(16), "0xFFC83D", is(38), "h-"+is(70), ""),
+		dt("DejaVuSans-Bold.ttf", "time.txt", px(16), "white", is(40+barLen*12.3+16), "h-"+is(70), ""),
 	}
 	g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
 	return strings.Join(g, ";")
+}
+
+const barLen = 40
+
+// progressBar returns the filled part of the song bar.
+func progressBar(pos, dur float64) string {
+	n := 0
+	if dur > 0 {
+		n = int(pos / dur * barLen)
+	}
+	if n < 0 {
+		n = 0
+	}
+	if n > barLen {
+		n = barLen
+	}
+	if n == 0 {
+		return " "
+	}
+	return strings.Repeat("━", n)
+}
+
+func mmss(sec float64) string {
+	if sec < 0 {
+		sec = 0
+	}
+	t := int(sec)
+	return fmt.Sprintf("%d:%02d", t/60, t%60)
 }
 
 // ---------- background loop (slideshow with slow camera moves) ----------
@@ -311,5 +365,6 @@ func renderPreview(c Config, outPng string) error {
 }
 
 func shadeInput() []string {
-	return []string{"-i", filepath.Join(assetsDir(), "stin.png")}
+	return []string{"-i", filepath.Join(assetsDir(), "stin.png"),
+		"-loop", "1", "-framerate", "30", "-i", filepath.Join(assetsDir(), "vinyl.png")}
 }

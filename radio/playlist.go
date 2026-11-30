@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
 	"os/exec"
@@ -18,10 +19,11 @@ var audioExt = map[string]bool{".mp3": true, ".wav": true, ".m4a": true, ".flac"
 var imageExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".bmp": true}
 
 type Track struct {
-	Path   string `json:"path"`
-	Title  string `json:"title"`
-	Jingle bool   `json:"jingle"`
-	Style  string `json:"style"`
+	Path   string  `json:"path"`
+	Title  string  `json:"title"`
+	Jingle bool    `json:"jingle"`
+	Style  string  `json:"style"`
+	Dur    float64 `json:"dur"`
 }
 
 func scanFiles(dir string, ext map[string]bool) []string {
@@ -53,6 +55,7 @@ type Playlist struct {
 	last        string
 	sinceJingle int
 	titles      map[string]string
+	durs        map[string]float64
 	rnd         *rand.Rand
 	total       int
 	styles      bool
@@ -62,7 +65,7 @@ type Playlist struct {
 func newPlaylist(c Config) *Playlist {
 	return &Playlist{
 		musicDir: c.MusicDir, jingleDir: c.JingleDir, jingleEvery: c.JingleEvery,
-		shuffle: c.Shuffle, titles: map[string]string{},
+		shuffle: c.Shuffle, titles: map[string]string{}, durs: map[string]float64{},
 		styles: c.StyleBlocks, blockSize: c.BlockSize,
 		rnd: rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
@@ -172,7 +175,7 @@ func (p *Playlist) Next() *Track {
 			}
 			p.last = f
 			p.sinceJingle++
-			return &Track{Path: f, Title: p.title(f), Style: styleLabel(styleOf(p.musicDir, f))}
+			return &Track{Path: f, Title: p.title(f), Style: styleLabel(styleOf(p.musicDir, f)), Dur: p.durs[f]}
 		}
 	}
 	return nil
@@ -196,7 +199,8 @@ func (p *Playlist) title(path string) string {
 	if t, ok := p.titles[path]; ok {
 		return t
 	}
-	t := probeTitle(path)
+	t, d := probeInfo(path)
+	p.durs[path] = d
 	if t == "" {
 		t = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		t = strings.ReplaceAll(t, "_", " ")
@@ -207,23 +211,26 @@ func (p *Playlist) title(path string) string {
 	return t
 }
 
-func probeTitle(path string) string {
+func probeInfo(path string) (string, float64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ffprobePath(), "-v", "quiet", "-show_entries", "format_tags=title,artist", "-of", "json", path)
+	cmd := exec.CommandContext(ctx, ffprobePath(), "-v", "quiet", "-show_entries", "format=duration:format_tags=title,artist", "-of", "json", path)
 	hideWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
-		return ""
+		return "", 0
 	}
 	var r struct {
 		Format struct {
-			Tags map[string]string `json:"tags"`
+			Duration string            `json:"duration"`
+			Tags     map[string]string `json:"tags"`
 		} `json:"format"`
 	}
 	if json.Unmarshal(out, &r) != nil {
-		return ""
+		return "", 0
 	}
+	var dur float64
+	fmt.Sscanf(r.Format.Duration, "%f", &dur)
 	var title, artist string
 	for k, v := range r.Format.Tags {
 		switch strings.ToLower(k) {
@@ -233,9 +240,6 @@ func probeTitle(path string) string {
 			artist = strings.TrimSpace(v)
 		}
 	}
-	if title == "" {
-		return ""
-	}
 	_ = artist // artist tag from Suno is the account name, so show the title only
-	return title
+	return title, dur
 }

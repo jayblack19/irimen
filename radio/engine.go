@@ -54,6 +54,9 @@ type Engine struct {
 	lastTestOut string
 
 	gen atomic.Int64 // bumped on skip; older chunks are dropped
+
+	posBytes atomic.Int64 // audio sent of the current song
+	curDurMs atomic.Int64 // length of the current song
 }
 
 func newEngine(st *store) *Engine {
@@ -310,7 +313,7 @@ func (e *Engine) announce(c Config, tr *Track, pl *Playlist) {
 		return // keep the song title on screen during a jingle
 	}
 	next := pl.PeekTitle()
-	writeText(filepath.Join(rd, "np.txt"), clip(tr.Title, 44))
+	writeText(filepath.Join(rd, "np.txt"), clip(tr.Title, 34))
 	label := "TEĎ HRAJE"
 	if tr.Style != "" {
 		label += "  •  " + strings.ToUpper(clip(tr.Style, 40))
@@ -407,7 +410,7 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 				}
 				continue
 			}
-			if strings.Contains(line, "=") && !strings.Contains(line, " ") {
+			if strings.HasPrefix(line, "speed=") || (strings.Contains(line, "=") && !strings.Contains(line, " ")) {
 				continue // other -progress keys
 			}
 			if key != "" {
@@ -432,6 +435,7 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 
 	start := time.Now()
 	var written int64
+	go e.overlayLoop(sctx, c, start)
 	silence := make([]byte, chunkBytes)
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
@@ -477,7 +481,11 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 						continue
 					}
 					if ch.first {
-						e.announce(c, ch.track, pl)
+						e.posBytes.Store(0)
+						e.curDurMs.Store(int64(ch.track.Dur * 1000))
+						if !ch.track.Jingle {
+							e.announce(c, ch.track, pl)
+						}
 					}
 					data = ch.data
 				default:
@@ -487,7 +495,51 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 					return fail(fmt.Errorf("zápis do kodéru: %v", err))
 				}
 				written += int64(len(data))
+				e.posBytes.Add(int64(len(data)))
 			}
+		}
+	}
+}
+
+// overlayLoop keeps the clock, the call-to-action card and the song
+// progress bar on screen up to date.
+func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
+	rd := runDir()
+	t := time.NewTicker(250 * time.Millisecond)
+	defer t.Stop()
+	lastPromo, lastClock, lastBar, lastTime := -1, "", "", ""
+	P := time.Duration(c.PromoSeconds) * time.Second
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if n := len(c.Promos); n > 0 {
+			// the picture runs ~0.5 s ahead of the wall clock (audio lead)
+			idx := int((time.Since(start)+600*time.Millisecond)/P) % n
+			if idx != lastPromo {
+				writeText(filepath.Join(rd, "promo.txt"), clip(c.Promos[idx], 60))
+				lastPromo = idx
+			}
+		}
+		if ck := time.Now().Format("15:04"); ck != lastClock {
+			writeText(filepath.Join(rd, "clock.txt"), ck)
+			lastClock = ck
+		}
+		pos := float64(e.posBytes.Load())/bytesPerS - audioLead.Seconds()
+		dur := float64(e.curDurMs.Load()) / 1000
+		if bar := progressBar(pos, dur); bar != lastBar {
+			writeText(filepath.Join(rd, "barfg.txt"), bar)
+			lastBar = bar
+		}
+		tm := mmss(pos)
+		if dur > 0 {
+			tm += " / " + mmss(dur)
+		}
+		if tm != lastTime {
+			writeText(filepath.Join(rd, "time.txt"), tm)
+			lastTime = tm
 		}
 	}
 }

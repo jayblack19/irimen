@@ -9,7 +9,7 @@ import (
 
 const (
 	appName       = "GypsiVibeRadio"
-	appVersion    = "1.0.2"
+	appVersion    = "1.1.0"
 	listenAddr    = "127.0.0.1:47811"
 	defaultRTMP   = "rtmp://a.rtmp.youtube.com/live2"
 	defaultName   = "GYPSI VIBE RADIO"
@@ -20,22 +20,24 @@ const (
 // Config is what the user sets in the app. The stream key is kept
 // encrypted (Windows DPAPI) in StreamKeyEnc and never sent to the browser.
 type Config struct {
-	MusicDir     string `json:"musicDir"`
-	JingleDir    string `json:"jingleDir"`
-	JingleEvery  int    `json:"jingleEvery"`
-	ImagesDir    string `json:"imagesDir"`
-	BgVideo      string `json:"bgVideo"`
-	SlideSeconds int    `json:"slideSeconds"`
-	StationName  string `json:"stationName"`
-	Tagline      string `json:"tagline"`
-	Quality      string `json:"quality"` // "720p" or "1080p"
-	Shuffle      bool   `json:"shuffle"`
-	Normalize    bool   `json:"normalize"`
-	AutoStart    bool   `json:"autoStart"`
-	StyleBlocks  bool   `json:"styleBlocks"`
-	BlockSize    int    `json:"blockSize"`
-	RTMPURL      string `json:"rtmpUrl"`
-	StreamKeyEnc string `json:"streamKeyEnc,omitempty"`
+	MusicDir     string   `json:"musicDir"`
+	JingleDir    string   `json:"jingleDir"`
+	JingleEvery  int      `json:"jingleEvery"`
+	ImagesDir    string   `json:"imagesDir"`
+	BgVideo      string   `json:"bgVideo"`
+	SlideSeconds int      `json:"slideSeconds"`
+	StationName  string   `json:"stationName"`
+	Tagline      string   `json:"tagline"`
+	Quality      string   `json:"quality"` // "720p" or "1080p"
+	Shuffle      bool     `json:"shuffle"`
+	Normalize    bool     `json:"normalize"`
+	AutoStart    bool     `json:"autoStart"`
+	StyleBlocks  bool     `json:"styleBlocks"`
+	BlockSize    int      `json:"blockSize"`
+	Promos       []string `json:"promos"`
+	PromoSeconds int      `json:"promoSeconds"`
+	RTMPURL      string   `json:"rtmpUrl"`
+	StreamKeyEnc string   `json:"streamKeyEnc,omitempty"`
 }
 
 func defaultConfig() Config {
@@ -50,6 +52,8 @@ func defaultConfig() Config {
 		RTMPURL:      defaultRTMP,
 		StyleBlocks:  true,
 		BlockSize:    4,
+		Promos:       defaultPromos,
+		PromoSeconds: 20,
 	}
 }
 
@@ -60,6 +64,12 @@ func (c *Config) fix() {
 	}
 	if c.SlideSeconds > 120 {
 		c.SlideSeconds = 120
+	}
+	if c.Promos == nil {
+		c.Promos = d.Promos
+	}
+	if c.PromoSeconds < 8 {
+		c.PromoSeconds = d.PromoSeconds
 	}
 	if c.BlockSize < 1 {
 		c.BlockSize = d.BlockSize
@@ -90,6 +100,18 @@ func (c Config) videoBitrate() string {
 		return "4500k"
 	}
 	return "2800k"
+}
+
+// Calls to action that take turns on screen.
+var defaultPromos = []string{
+	"Líbí se ti rádio? Dej ODBĚR a zapni zvoneček!",
+	"Staň se ČLENEM kanálu: tlačítko Připojit se pod videem",
+	"VIP členové si můžou přát písničku",
+	"Pomoz nám dojít k 5 000 odběratelům!",
+	"Seriál Šéfové z Gypsi Vibe: nový díl každou neděli ve 20:00",
+	"Napiš do chatu, odkud posloucháš!",
+	"Dej LIKE, ať nás najde víc lidí",
+	"Gypsi Vibe najdeš i na TikToku: @gypsi_vibe",
 }
 
 type store struct {

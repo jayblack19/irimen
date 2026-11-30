@@ -132,6 +132,13 @@
     </div>
 
     <details>
+      <summary>Výzvy na obrazovce (odběr, členství…)</summary>
+      <label>Jedna výzva na řádek, střídají se v růžovém pruhu vpravo nahoře</label>
+      <textarea id="promos" rows="8" style="width:100%;font:inherit;color:var(--text);background:#0f0812;border:1px solid var(--line);border-radius:9px;padding:10px 12px"></textarea>
+      <label>Jedna výzva svítí (s)</label><input type="number" id="promoSeconds" min="8" max="300">
+    </details>
+
+    <details>
       <summary>Pozadí a jingly</summary>
       <label>Vlastní složka s obrázky na pozadí (nepovinné)</label>
       <div class="row"><input type="text" id="imagesDir" placeholder="prázdné = obrázky z klipu Lokes lokes"><button data-pick="images" data-target="imagesDir">Vybrat…</button></div>
@@ -157,7 +164,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize"];
+const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize","promoSeconds"];
 const checks = ["shuffle","normalize","autoStart","styleBlocks"];
 let loaded = false, dirty = false, lastState = "";
 
@@ -179,6 +186,7 @@ function fmt(sec) {
 function fillConfig(c) {
   fields.forEach(f => $(f).value = c[f] ?? "");
   checks.forEach(f => $(f).checked = !!c[f]);
+  $("promos").value = (c.promos || []).join("\n");
   $("ver").textContent = "verze " + c.version;
   $("keyInfo").innerHTML = c.hasKey ? '<span class="ok">✔ Klíč je uložený.</span> Nový vlož jen když ho chceš změnit.' : '<span class="bad">Klíč zatím není uložený.</span>';
   updateCounts(c);
@@ -194,6 +202,8 @@ function collect() {
   c.slideSeconds = parseInt(c.slideSeconds) || 20;
   c.jingleEvery = parseInt(c.jingleEvery) || 0;
   c.blockSize = parseInt(c.blockSize) || 4;
+  c.promoSeconds = parseInt(c.promoSeconds) || 20;
+  c.promos = $("promos").value.split("\n").map(s => s.trim()).filter(Boolean);
   checks.forEach(f => c[f] = $(f).checked);
   c.streamKey = $("streamKey").value.trim();
   return c;
@@ -232,7 +242,7 @@ async function refresh() {
 }
 function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
-document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", () => dirty = true));
+document.querySelectorAll("input,select,textarea").forEach(el => el.addEventListener("input", () => dirty = true));
 document.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => {
   try { const r = await api("/api/pick?kind=" + b.dataset.pick, {}); if (r.path) { $(b.dataset.target).value = r.path; dirty = true; await save(true); } }
   catch (e) { toast(e.message); }

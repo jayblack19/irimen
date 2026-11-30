@@ -7,7 +7,7 @@ OBS ani nic dalšího není potřeba, ffmpeg je přibalený.
 
 ## Instalace
 
-1. Spusť `GypsiVibeRadio-Setup-1.0.2.exe`.
+1. Spusť `GypsiVibeRadio-Setup-1.1.0.exe`.
 2. Když Windows ukáže modré okno „Systém Windows ochránil váš počítač“, klikni na
    **Další informace** a potom **Přesto spustit**. (Aplikace nemá placený podpis od Microsoftu.)
 3. Klikni na Další, Instalovat, Dokončit. Instalace nepotřebuje heslo správce.
@@ -36,6 +36,9 @@ Otevře se ovládací panel v prohlížeči (adresa `http://127.0.0.1:47811`, b�
 - Když spadne internet, sama se znovu připojí (3 s, 6 s, 12 s … max. 1 min).
 - Dokud vysílá, nenechá počítač usnout.
 - **Další písnička** přeskočí aktuální písničku.
+- Rádiový vzhled: točící se gramofonová deska, hodiny, ukazatel průběhu písně (0:45 / 3:20)
+  a růžový pruh s výzvami (odběr, členství, seriál, TikTok…). Výzvy se upravují v aplikaci
+  v části „Výzvy na obrazovce“, každá na samostatném řádku.
 - Volitelně: vlastní obrázky nebo video na pozadí, jingly („Posloucháte Gypsi Vibe Radio“) po každých N písních.
 - Volitelně: po zapnutí počítače začne vysílat sama (zaškrtni „Spouštět s Windows“ při instalaci
   a v aplikaci „Po zapnutí počítače začít vysílat samo“).
