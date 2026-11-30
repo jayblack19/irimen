@@ -116,11 +116,11 @@ func filterGraph(c Config) string {
 	W, H := c.size()
 	s := float64(H) / 720.0
 	px := func(v float64) int { return int(v*s + 0.5) }
-	waveH := px(84)
+	waveH := px(44)
 	g := []string{
-		fmt.Sprintf("[1:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=30,format=yuv420p[bg0]", W, H, W, H),
+		fmt.Sprintf("[1:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=30,scale=out_range=tv,format=yuv420p[bg0]", W, H, W, H),
 		"[0:a]asplit=2[aout][aviz]",
-		fmt.Sprintf("[aviz]showwaves=s=%dx%d:mode=cline:rate=30:scale=sqrt:draw=full:colors=0xFFC83D|0xFF4FA3,format=rgba,colorchannelmixer=aa=0.55[wave]", W, waveH),
+		fmt.Sprintf("[aviz]showwaves=s=%dx%d:mode=cline:rate=30:scale=sqrt:draw=full:colors=0xFFC83D|0xFF4FA3,format=rgba,colorchannelmixer=aa=0.7[wave]", W, waveH),
 		fmt.Sprintf("[2:v]scale=%d:%d,format=rgba[shade]", W, H),
 		"[bg0][shade]overlay=0:0:eof_action=repeat:format=auto[bg1]",
 		fmt.Sprintf("[bg1][wave]overlay=x=0:y=H-h-%d:format=auto[bg2]", px(4)),
@@ -136,11 +136,11 @@ func filterGraph(c Config) string {
 		fmt.Sprintf("drawbox=x=iw-%d:y=%d:w=%d:h=%d:color=0xE0192E@0.92:t=fill", px(170), px(26), px(134), px(44)),
 		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='ŽIVĚ':fontsize=%d:fontcolor=white:x=w-%d:y=%d", px(24), px(122), px(34)),
 		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='●':fontsize=%d:fontcolor=white:alpha='0.35+0.65*abs(sin(t*2.6))':x=w-%d:y=%d", px(24), px(156), px(33)),
-		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='TEĎ HRAJE':fontsize=%d:fontcolor=0xFFC83D:shadowcolor=black@0.8:shadowx=2:shadowy=2:x=%d:y=h-%d", px(20), px(38), px(138)),
-		dt("Anton-Regular.ttf", "np.txt", px(54), "white", strconv.Itoa(px(36)), "h-"+strconv.Itoa(px(112)), ""),
-		dt("DejaVuSans-Bold.ttf", "next.txt", px(18), "0xDDDDDD", strconv.Itoa(px(38)), "h-"+strconv.Itoa(px(36)), ""),
+		fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='TEĎ HRAJE':fontsize=%d:fontcolor=0xFFC83D:shadowcolor=black@0.8:shadowx=2:shadowy=2:x=%d:y=h-%d", px(20), px(38), px(170)),
+		dt("Anton-Regular.ttf", "np.txt", px(54), "white", strconv.Itoa(px(36)), "h-"+strconv.Itoa(px(144)), ""),
+		dt("DejaVuSans-Bold.ttf", "next.txt", px(18), "0xDDDDDD", strconv.Itoa(px(38)), "h-"+strconv.Itoa(px(70)), ""),
 	}
-	g = append(g, "[bg2]"+strings.Join(texts, ",")+",format=yuv420p[v]")
+	g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
 	return strings.Join(g, ";")
 }
 
@@ -162,7 +162,7 @@ func backgroundImages(c Config) []string {
 func backgroundKey(c Config, imgs []string) string {
 	h := sha1.New()
 	W, H := c.size()
-	fmt.Fprintf(h, "v3|%dx%d|%d|", W, H, c.SlideSeconds)
+	fmt.Fprintf(h, "v4|%dx%d|%d|", W, H, c.SlideSeconds)
 	for _, p := range imgs {
 		st, _ := os.Stat(p)
 		if st != nil {
@@ -217,7 +217,7 @@ func prepareBackground(ctx context.Context, c Config, progress func(string)) (st
 			ye = fmt.Sprintf(ye, frames)
 		}
 		fg = append(fg, fmt.Sprintf(
-			"[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,zoompan=z='%s':x='(iw-iw/zoom)*(%s)':y='(ih-ih/zoom)*(%s)':d=%d:s=%dx%d:fps=30,format=yuv420p[s%d]",
+			"[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,zoompan=z='%s':x='(iw-iw/zoom)*(%s)':y='(ih-ih/zoom)*(%s)':d=%d:s=%dx%d:fps=30,scale=out_range=tv,format=yuv420p[s%d]",
 			i, W*3, H*3, W*3, H*3, z, xe, ye, frames, W, H, i))
 	}
 	last := "s0"
@@ -230,7 +230,7 @@ func prepareBackground(ctx context.Context, c Config, progress func(string)) (st
 	total := float64(len(imgs))*(D-X) + X
 	tmp := out + ".part.mp4"
 	args = append(args, "-filter_complex", strings.Join(fg, ";"), "-map", "["+last+"]",
-		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", "60", "-pix_fmt", "yuv420p", "-an",
+		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", "60", "-pix_fmt", "yuv420p", "-color_range", "tv", "-an",
 		"-progress", "pipe:2", "-stats_period", "1", tmp)
 	cmd := exec.CommandContext(ctx, ffmpegPath(), args...)
 	hideWindow(cmd)

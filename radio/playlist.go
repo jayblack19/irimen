@@ -174,8 +174,6 @@ func probeTitle(path string) string {
 	if title == "" {
 		return ""
 	}
-	if artist != "" && !strings.Contains(strings.ToLower(title), strings.ToLower(artist)) {
-		return artist + " – " + title
-	}
+	_ = artist // artist tag from Suno is the account name, so show the title only
 	return title
 }

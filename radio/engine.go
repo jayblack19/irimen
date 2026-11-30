@@ -346,7 +346,7 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 		"-filter_complex", filterGraph(c), "-map", "[v]", "-map", "[aout]",
 		"-c:v", "libx264", "-preset", "veryfast", "-b:v", c.videoBitrate(), "-maxrate", c.videoBitrate(),
 		"-bufsize", doubleRate(c.videoBitrate()), "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-		"-pix_fmt", "yuv420p", "-r", "30",
+		"-pix_fmt", "yuv420p", "-color_range", "tv", "-r", "30",
 		"-c:a", "aac", "-b:a", "160k", "-ar", fmt.Sprint(sampleRate),
 		"-progress", "pipe:2", "-stats_period", "2")
 	target := ""
