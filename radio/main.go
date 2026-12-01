@@ -126,6 +126,7 @@ func (s *server) post(f func()) http.HandlerFunc {
 type publicConfig struct {
 	Config
 	HasKey     bool   `json:"hasKey"`
+	DestHasKey []bool `json:"destHasKey"`
 	Version    string `json:"version"`
 	MusicCount int    `json:"musicCount"`
 	ImageCount int    `json:"imageCount"`
@@ -136,7 +137,15 @@ func (s *server) public() publicConfig {
 	c := s.st.get()
 	hasKey := c.StreamKeyEnc != ""
 	c.StreamKeyEnc = ""
-	return publicConfig{Config: c, HasKey: hasKey, Version: appVersion,
+	ds := make([]Dest, len(c.Dests))
+	dk := make([]bool, len(c.Dests))
+	for i, d := range c.Dests {
+		dk[i] = d.KeyEnc != ""
+		d.KeyEnc = ""
+		ds[i] = d
+	}
+	c.Dests = ds
+	return publicConfig{Config: c, HasKey: hasKey, DestHasKey: dk, Version: appVersion,
 		MusicCount: len(scanFiles(c.MusicDir, audioExt)), ImageCount: len(backgroundImages(c)), DataDir: dataDir()}
 }
 
@@ -151,8 +160,10 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Config
-		StreamKey string `json:"streamKey"`
-		ClearKey  bool   `json:"clearKey"`
+		StreamKey string   `json:"streamKey"`
+		ClearKey  bool     `json:"clearKey"`
+		DestKeys  []string `json:"destKeys"`
+		DestClear []bool   `json:"destClear"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		fail(w, "Špatná data: "+err.Error())
@@ -176,6 +187,32 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) {
 		}
 		c.StreamKeyEnc = enc
 	}
+	c.Dests = fixDests(c.Dests)
+	for i := range c.Dests {
+		c.Dests[i].KeyEnc = old.Dests[i].KeyEnc
+		if i < len(in.DestClear) && in.DestClear[i] {
+			c.Dests[i].KeyEnc = ""
+		}
+		u := c.Dests[i].URL
+		if u != "" && !strings.HasPrefix(u, "rtmp://") && !strings.HasPrefix(u, "rtmps://") {
+			fail(w, c.Dests[i].Name+": adresa serveru musí začínat rtmp:// nebo rtmps://")
+			return
+		}
+		if i < len(in.DestKeys) {
+			if k := strings.TrimSpace(in.DestKeys[i]); k != "" {
+				if strings.ContainsAny(k, " \\") || strings.HasPrefix(k, "rtmp") {
+					fail(w, c.Dests[i].Name+": vlož jen klíč streamu, bez adresy serveru.")
+					return
+				}
+				enc, err := protect(k)
+				if err != nil {
+					fail(w, "Klíč se nepodařilo bezpečně uložit: "+err.Error())
+					return
+				}
+				c.Dests[i].KeyEnc = enc
+			}
+		}
+	}
 	for _, p := range []string{c.MusicDir, c.ImagesDir, c.JingleDir} {
 		if p != "" {
 			if st, err := os.Stat(p); err != nil || !st.IsDir() {
@@ -195,7 +232,8 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.eng.Running() {
-		s.eng.logf("Nastavení uloženo. Změny vzhledu a hudby se projeví po dalším spuštění.")
+		s.eng.logf("Nastavení uloženo. Změny vzhledu a hudby se projeví po dalším spuštění, další platformy se přepnou hned.")
+		s.eng.SettingsChanged()
 	}
 	writeJSON(w, s.public())
 }

@@ -1,13 +1,13 @@
 # Gypsi Vibe Radio – návod
 
-Aplikace pustí písničky z jedné složky jako nonstop rádio na YouTube.
+Aplikace pustí písničky z jedné složky jako nonstop rádio na YouTube (a volitelně i na Facebook a další platformy).
 Obraz: prolínající se obrázky z klipu Lokes lokes (Báro Fero a lowrider), zvuková vlna,
 název rádia, červené „ŽIVĚ“, název písně, která právě hraje, a která půjde jako další.
 OBS ani nic dalšího není potřeba, ffmpeg je přibalený.
 
 ## Instalace
 
-1. Spusť `GypsiVibeRadio-Setup-1.1.2.exe`.
+1. Spusť `GypsiVibeRadio-Setup-1.2.0.exe`.
 2. Když Windows ukáže modré okno „Systém Windows ochránil váš počítač“, klikni na
    **Další informace** a potom **Přesto spustit**. (Aplikace nemá placený podpis od Microsoftu.)
 3. Klikni na Další, Instalovat, Dokončit. Instalace nepotřebuje heslo správce.
@@ -43,6 +43,25 @@ Otevře se ovládací panel v prohlížeči (adresa `http://127.0.0.1:47811`, b�
 - Volitelně: po zapnutí počítače začne vysílat sama (zaškrtni „Spouštět s Windows“ při instalaci
   a v aplikaci „Po zapnutí počítače začít vysílat samo“).
 - Seznam odehraných písní: `%APPDATA%\GypsiVibeRadio\historie.txt`, záznam: `radio.log`.
+
+## Další platformy (Facebook, Instagram, TikTok) – od verze 1.2.0
+
+V nastavení rozbal **Další platformy**. Jsou tam 3 místa (Facebook, Instagram, TikTok, názvy jde přepsat).
+U každého: zaškrtni „vysílat i sem“, vlož **adresu serveru** a **klíč streamu**, ulož. Zapnutí a vypnutí
+se projeví hned, YouTube se kvůli tomu nepřeruší.
+
+- Obraz se kóduje jen jednou, na další platformy jde kopie. Procesor to skoro nezatíží,
+  ale každá platforma navíc potřebuje **asi 3 Mbit/s uploadu** (YouTube + Facebook = asi 6 Mbit/s).
+- YouTube má vždy přednost. Když jiná platforma spadne, aplikace ji sama znovu připojí
+  (5 s, 10 s … max. 2 min) a YouTube běží dál.
+- **Restart každých N hodin**: Facebook ukončí živé video po 8 hodinách, proto je u něj výchozí 7,9 h.
+- **Facebook stránka**: Meta Business Suite → Živé video → Streamovací software, zapni **Trvalý klíč streamu**.
+  Server je `rtmps://live-api-s.facebook.com:443/rtmp/` (už je předvyplněný). Stránka musí mít aspoň
+  100 sledujících a být starší než 60 dní.
+- **Instagram**: klíč se mění při každém vysílání, živé vysílání je krátké a musí se ručně spustit
+  v Live Produceru na instagram.com. Na 24/7 to není.
+- **TikTok**: jen pokud má účet přístup k LIVE Studiu / klíči streamu (zhruba od 1 000 sledujících, 18+).
+  TikTok nemá rád předtočené vysílání bez moderátora, hrozí omezení LIVE.
 
 ## Důležité
 

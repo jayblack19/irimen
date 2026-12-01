@@ -9,7 +9,7 @@ import (
 
 const (
 	appName       = "GypsiVibeRadio"
-	appVersion    = "1.1.2"
+	appVersion    = "1.2.0"
 	listenAddr    = "127.0.0.1:47811"
 	defaultRTMP   = "rtmp://a.rtmp.youtube.com/live2"
 	defaultName   = "GYPSI VIBE RADIO"
@@ -38,6 +38,7 @@ type Config struct {
 	PromoSeconds int      `json:"promoSeconds"`
 	RTMPURL      string   `json:"rtmpUrl"`
 	StreamKeyEnc string   `json:"streamKeyEnc,omitempty"`
+	Dests        []Dest   `json:"dests"`
 }
 
 func defaultConfig() Config {
@@ -54,6 +55,7 @@ func defaultConfig() Config {
 		BlockSize:    4,
 		Promos:       defaultPromos,
 		PromoSeconds: 20,
+		Dests:        defaultDests(),
 	}
 }
 
@@ -86,6 +88,7 @@ func (c *Config) fix() {
 	if c.RTMPURL == "" {
 		c.RTMPURL = d.RTMPURL
 	}
+	c.Dests = fixDests(c.Dests)
 }
 
 func (c Config) size() (int, int) {
