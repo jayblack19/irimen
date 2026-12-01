@@ -57,6 +57,10 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
   .steps { margin: 0; padding-left: 20px; color: var(--muted); } .steps li { margin: 4px 0; }
   .steps b { color: var(--text); }
+  .dstat { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .dstat span { padding: 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 13px; }
+  .dstat span.live { background: #4a0d18; border-color: var(--red); }
+  .dest { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px 10px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -79,6 +83,7 @@
         <div>Výpadky spojení: <b id="recon">0</b></div>
       </div>
       <div class="small" id="detail"></div>
+      <div class="dstat" id="dstat"></div>
       <div class="buttons">
         <button class="go" id="bLive">▶ Spustit vysílání na YouTube</button>
         <button id="bSkip">⏭ Další písnička</button>
@@ -157,6 +162,13 @@
       <div class="buttons"><button id="bClearKey">Smazat uložený klíč</button><button id="bData">Otevřít složku s daty a záznamem</button><button id="bQuit">Ukončit aplikaci</button></div>
     </details>
 
+    <details id="destBox">
+      <summary>Další platformy (Facebook, Instagram, TikTok)</summary>
+      <div class="small">Stejný obraz a zvuk se pošle i jinam. YouTube jede vždy první: když jiná platforma spadne, YouTube to neovlivní.
+        Kodér běží jen jednou, každá další platforma přidá skoro nulovou zátěž procesoru, ale <b>asi 3 Mbit/s uploadu</b>. Zapnutí a vypnutí se projeví hned.</div>
+      <div id="dests"></div>
+    </details>
+
     <div class="buttons"><button class="gold" id="bSave">💾 Uložit nastavení</button></div>
   </section>
 </main>
@@ -166,6 +178,32 @@
 const $ = id => document.getElementById(id);
 const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize","promoSeconds"];
 const checks = ["shuffle","normalize","autoStart","styleBlocks"];
+const destHelp = [
+  "Facebook stránka: Meta Business Suite → Živé video (Live Producer) → Streamovací software → zapni <b>Trvalý klíč streamu</b>, zkopíruj Klíč streamu. Facebook ukončí živé video po 8 h, proto se samo restartuje každých 7,9 h.",
+  "Instagram: na instagram.com → Vytvořit → Živé vysílání. Klíč se mění při každém vysílání a ve Live Produceru se musí kliknout „Spustit živé vysílání“. Není to na 24/7.",
+  "TikTok: jen s přístupem k LIVE Studiu / klíči streamu. Klíč se obvykle mění při každém vysílání."];
+let destCount = 0;
+function buildDests(c) {
+  const ds = c.dests || []; destCount = ds.length;
+  $("dests").innerHTML = ds.map((d, i) => `<div class="dest">
+    <div class="checks"><label><input type="checkbox" id="dEn${i}"> <b id="dTitle${i}"></b> – vysílat i sem</label></div>
+    <div class="grid2"><div><label>Název</label><input type="text" id="dName${i}"></div>
+      <div><label>Restart každých (h, 0 = nikdy)</label><input type="number" step="0.1" min="0" id="dRh${i}"></div></div>
+    <label>Adresa serveru (URL)</label><input type="text" id="dUrl${i}" placeholder="rtmps://…">
+    <label>Klíč streamu</label><div class="row"><input type="password" id="dKey${i}" autocomplete="off" placeholder="vlož klíč"><button data-clr="${i}">Smazat klíč</button></div>
+    <div class="small" id="dInfo${i}"></div><div class="small">${destHelp[i] || ""}</div></div>`).join("");
+  ds.forEach((d, i) => {
+    $("dEn" + i).checked = !!d.enabled; $("dName" + i).value = d.name || ""; $("dTitle" + i).textContent = d.name || "";
+    $("dRh" + i).value = d.restartHours || 0; $("dUrl" + i).value = d.url || "";
+    $("dInfo" + i).innerHTML = (c.destHasKey || [])[i] ? '<span class="ok">✔ Klíč je uložený.</span>' : '<span class="bad">Klíč není uložený.</span>';
+  });
+  document.querySelectorAll("#dests input").forEach(el => el.addEventListener("input", () => dirty = true));
+  document.querySelectorAll("[data-clr]").forEach(b => b.onclick = async () => {
+    if (!confirm("Smazat uložený klíč?")) return;
+    const c = collect(); c.destClear = []; c.destClear[+b.dataset.clr] = true;
+    try { fillConfig(await api("/api/config", c)); toast("Klíč smazán.", true); } catch (e) { toast(e.message); }
+  });
+}
 let loaded = false, dirty = false, lastState = "";
 
 function toast(msg, info) {
@@ -188,6 +226,7 @@ function fillConfig(c) {
   checks.forEach(f => $(f).checked = !!c[f]);
   $("promos").value = (c.promos || []).join("\n");
   $("ver").textContent = "verze " + c.version;
+  buildDests(c);
   $("keyInfo").innerHTML = c.hasKey ? '<span class="ok">✔ Klíč je uložený.</span> Nový vlož jen když ho chceš změnit.' : '<span class="bad">Klíč zatím není uložený.</span>';
   updateCounts(c);
   dirty = false;
@@ -206,11 +245,17 @@ function collect() {
   c.promos = $("promos").value.split("\n").map(s => s.trim()).filter(Boolean);
   checks.forEach(f => c[f] = $(f).checked);
   c.streamKey = $("streamKey").value.trim();
+  c.dests = []; c.destKeys = [];
+  for (let i = 0; i < destCount; i++) {
+    c.dests.push({ name: $("dName" + i).value.trim(), url: $("dUrl" + i).value.trim(), enabled: $("dEn" + i).checked, restartHours: parseFloat($("dRh" + i).value) || 0 });
+    c.destKeys.push($("dKey" + i).value.trim());
+  }
   return c;
 }
 async function save(quiet) {
   const c = await api("/api/config", collect());
   $("streamKey").value = "";
+  for (let i = 0; i < destCount; i++) $("dKey" + i).value = "";
   fillConfig(c);
   if (!quiet) toast("Nastavení uloženo.", true);
 }
@@ -228,6 +273,9 @@ async function refresh() {
     $("tracks").textContent = e.tracks || c.musicCount || "—";
     $("recon").textContent = e.reconnects;
     $("detail").textContent = e.detail || "";
+    const dl = { live: "● živě", connecting: "připojuji…", waiting: "obnovuji…", nokey: "chybí klíč" };
+    $("dstat").innerHTML = (e.dests || []).filter(d => d.state !== "off").map(d =>
+      `<span class="${d.state === "live" ? "live" : ""}" title="${esc(d.detail || "")}">${esc(d.name)}: ${dl[d.state] || d.state}${d.liveFor ? " " + fmt(d.liveFor) : ""}${d.restarts ? " · restartů " + d.restarts : ""}</span>`).join("");
     const running = e.state !== "stopped";
     $("bLive").disabled = running; $("bTest").disabled = running;
     $("bStop").disabled = !running; $("bSkip").disabled = !(e.state === "live" || e.state === "test");

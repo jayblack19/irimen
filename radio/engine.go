@@ -53,6 +53,9 @@ type Engine struct {
 	trackCount  int
 	lastTestOut string
 
+	rel     *relays
+	liveCtx context.Context
+
 	gen atomic.Int64 // bumped on skip; older chunks are dropped
 
 	posBytes atomic.Int64 // audio sent of the current song
@@ -60,7 +63,9 @@ type Engine struct {
 }
 
 func newEngine(st *store) *Engine {
-	return &Engine{st: st, state: "stopped"}
+	e := &Engine{st: st, state: "stopped"}
+	e.rel = newRelays(e)
+	return e
 }
 
 func (e *Engine) logf(format string, a ...any) {
@@ -158,8 +163,10 @@ func (e *Engine) run(ctx context.Context, c Config, mode, key string) {
 		e.cancel = nil
 		e.state = "stopped"
 		e.detail = ""
+		e.liveCtx = nil
 		close(e.done)
 		e.mu.Unlock()
+		e.rel.stopAll()
 		allowSleep()
 	}()
 	preventSleep()
@@ -183,6 +190,13 @@ func (e *Engine) run(ctx context.Context, c Config, mode, key string) {
 	e.trackCount = pl.Count()
 	e.mu.Unlock()
 	e.logf("Ve složce je %d písní. Pořadí: %s.", e.trackCount, map[bool]string{true: "náhodně", false: "podle názvu"}[c.Shuffle]+map[bool]string{true: ", v blocích podle stylů (podsložek)", false: ""}[c.StyleBlocks])
+
+	if mode == "live" {
+		e.mu.Lock()
+		e.liveCtx = ctx
+		e.mu.Unlock()
+		e.rel.sync(ctx)
+	}
 
 	chunks := make(chan chunk, 250) // ~5 s of audio
 	go e.produce(ctx, c, pl, chunks)
@@ -368,7 +382,10 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 		target = "soubor"
 	} else {
 		url := strings.TrimRight(c.RTMPURL, "/") + "/" + key
-		args = append(args, "-f", "flv", "-flvflags", "no_duration_filesize", url)
+		// YouTube first; its failure ends the session (and we reconnect).
+		// The local copies for other platforms can never stop YouTube.
+		outs := append([]string{"[f=flv:flvflags=no_duration_filesize:onfail=abort]" + url}, teeTargets()...)
+		args = append(args, "-flags", "+global_header", "-f", "tee", strings.Join(outs, "|"))
 		target = "YouTube"
 	}
 
@@ -535,6 +552,16 @@ func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
 	}
 }
 
+// SettingsChanged lets running relays follow the new platform settings.
+func (e *Engine) SettingsChanged() {
+	e.mu.Lock()
+	ctx := e.liveCtx
+	e.mu.Unlock()
+	if ctx != nil {
+		e.rel.sync(ctx)
+	}
+}
+
 func doubleRate(r string) string {
 	var n int
 	fmt.Sscanf(r, "%dk", &n)
@@ -553,6 +580,7 @@ type State struct {
 	Tracks     int           `json:"tracks"`
 	History    []HistoryItem `json:"history"`
 	Logs       []string      `json:"logs"`
+	Dests      []DestState   `json:"dests"`
 }
 
 func (e *Engine) Snapshot() State {
@@ -576,5 +604,6 @@ func (e *Engine) Snapshot() State {
 		l = l[len(l)-80:]
 	}
 	s.Logs = append([]string{}, l...)
+	s.Dests = e.rel.snapshot()
 	return s
 }
