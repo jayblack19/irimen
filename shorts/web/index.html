@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gypsi Vibe Shorts</title>
+<style>
+  :root {
+    --bg: #120a16; --panel: #1d1222; --panel2: #26182c; --line: #3a2641;
+    --gold: #ffc83d; --pink: #ff4fa3; --red: #e0192e; --green: #2fd27a;
+    --text: #f6eef8; --muted: #b9a6bf;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 80% -10%, #3a1240 0%, transparent 60%), var(--bg);
+         color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+  .logo { font: 800 26px/1 "Segoe UI", sans-serif; letter-spacing: .5px; }
+  .logo b { color: var(--gold); } .logo i { color: var(--pink); font-style: normal; }
+  .ver { margin-left: auto; color: var(--muted); font-size: 13px; }
+  main { padding: 22px 28px; max-width: 1400px; margin: auto; display: grid; gap: 22px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+  button { font: inherit; font-weight: 700; border-radius: 10px; padding: 11px 18px; cursor: pointer; color: var(--text); background: var(--panel2); border: 1px solid var(--line); }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: default; filter: none; }
+  button.go { background: var(--red); border-color: var(--red); font-size: 19px; padding: 14px 30px; }
+  button.gold { background: var(--gold); color: #1b1200; border-color: var(--gold); }
+  button.sm { padding: 7px 12px; font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row > .grow { flex: 1; min-width: 240px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; font: inherit; color: var(--text); background: #0f0812; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  textarea { resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--pink); border-color: transparent; }
+  label { display: block; margin: 12px 0 5px; font-weight: 600; }
+  .small { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .ok { color: var(--green); } .bad { color: #ff7a7a; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0 14px; }
+  @media (max-width: 900px) { .grid4 { grid-template-columns: 1fr 1fr; } }
+  .checks label { display: flex; gap: 10px; align-items: center; font-weight: 500; margin: 8px 0; }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 700; color: var(--gold); }
+  .bar { height: 12px; background: #0b060d; border-radius: 99px; overflow: hidden; margin: 10px 0; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--pink), var(--gold)); width: 0; transition: width .4s; }
+  .step { font-size: 20px; font-weight: 800; }
+  .log { background: #0b060d; border-radius: 9px; padding: 10px; max-height: 200px; overflow: auto; font: 12px/1.5 Consolas, monospace; color: #d6c8da; white-space: pre-wrap; }
+  .shorts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .card video, .card .ph { width: 100%; aspect-ratio: 9/16; background: #000; border-radius: 9px; display: block; }
+  .card .ph { display: grid; place-items: center; color: var(--muted); text-align: center; padding: 10px; }
+  .card h3 { margin: 0; font-size: 16px; }
+  .card .meta { color: var(--muted); font-size: 13px; }
+  .card .t { font-size: 13px; background: #0f0812; border-radius: 8px; padding: 8px; }
+  .card .t b { color: var(--gold); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #3b0f1b; border: 1px solid #ff7a7a; color: #fff; padding: 12px 18px; border-radius: 10px; display: none; max-width: 90vw; z-index: 9; }
+  .toast.info { background: #0f3b23; border-color: var(--green); }
+  .found span { display: inline-block; background: #0f3b23; border: 1px solid var(--green); border-radius: 99px; padding: 2px 10px; margin: 2px 4px 2px 0; font-size: 13px; }
+  .found span.miss { background: #3b0f1b; border-color: #ff7a7a; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>GYPSI VIBE</b> <i>SHORTS</i></div>
+  <div class="ver" id="ver"></div>
+</header>
+<main>
+  <section>
+    <h2>1. Vyber díl nebo klip</h2>
+    <div class="row">
+      <input class="grow" type="text" id="video" placeholder="Cesta k videu, např. C:\Users\…\Videos\Šéfové z Gypsi Vibe\Díl 6\D6_strih_v2.mp4">
+      <button onclick="pickVideo()">Vybrat video…</button>
+    </div>
+    <div class="small found" id="found">Titulky (.srt) si aplikace najde sama vedle videa: D6_titulky.srt, D6_titulky_en.srt, _sk, _hu.</div>
+    <div class="row" style="margin-top:16px">
+      <button class="go" id="make" onclick="make()">▶ VYROBIT SHORTS</button>
+      <button id="stop" onclick="api('/api/cancel',{})" disabled>Zastavit</button>
+      <span class="small">Nic se nenahrává na YouTube. Shorts se uloží do složky <b>Shorts</b> vedle videa.</span>
+    </div>
+    <details>
+      <summary>Nastavení</summary>
+      <div class="grid4">
+        <div><label>Kolik Shorts</label><select id="count"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+        <div><label>Délka od (s)</label><input type="number" id="minLen" min="8" max="55"></div>
+        <div><label>Délka do (s)</label><input type="number" id="maxLen" min="12" max="59"></div>
+        <div><label>Druh videa</label><select id="mode"><option value="auto">Poznat samo</option><option value="dil">Díl seriálu</option><option value="pisen">Písnička / klip</option></select></div>
+        <div><label>Vypálené titulky ve videu</label><select id="cropSubs"><option value="auto">Poznat samo (díl = ano)</option><option value="ano">Ano, oříznout spodek</option><option value="ne">Ne</option></select></div>
+        <div><label>Obraz</label><select id="frame"><option value="stred">Přes celou šířku (detail)</option><option value="cely">Celý záběr</option></select></div>
+        <div><label>Jazyk titulků v obraze</label><select id="burnLang"><option value="cs">čeština</option><option value="sk">slovenština</option><option value="en">angličtina</option><option value="hu">maďarština</option></select></div>
+        <div><label>Název seriálu (nahoře)</label><input type="text" id="series"></div>
+      </div>
+      <div class="checks grid4">
+        <label><input type="checkbox" id="cutPauses"> Vystřihnout dlouhé pauzy</label>
+        <label><input type="checkbox" id="endCard"> Na konci „▶ CELÝ DÍL“</label>
+        <label><input type="checkbox" id="progressBar"> Ukazatel průběhu dole</label>
+      </div>
+      <label>Oblíbené hlášky (zvyšují šanci, že se místo vybere), jedna na řádek</label>
+      <textarea id="boost" rows="4"></textarea>
+      <div class="small">Hlášky „Nacholar man!“ a „Sar kames…“ aplikace nikdy nepoužije: místa s nimi přeskočí a do názvů je nedá.</div>
+      <div class="row" style="margin-top:10px"><button class="gold" onclick="saveSettings(true)">Uložit nastavení</button></div>
+    </details>
+  </section>
+
+  <section id="progressBox" style="display:none">
+    <div class="step" id="step"></div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="small bad" id="err"></div>
+    <details><summary>Co se děje</summary><div class="log" id="log"></div></details>
+  </section>
+
+  <section id="resultBox" style="display:none">
+    <h2>2. Hotové Shorts</h2>
+    <div class="row" style="margin-bottom:14px">
+      <button onclick="openWhat('folder')">📂 Otevřít složku</button>
+      <button onclick="openWhat('texts')">📝 Názvy a popisky (cs/sk/en/hu)</button>
+    </div>
+    <div class="shorts" id="shorts"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const fields = ["count","minLen","maxLen","mode","cropSubs","frame","burnLang","series","boost"];
+const checks = ["cutPauses","endCard","progressBar"];
+let settings = null, lastJob = null, editing = {};
+
+function toast(msg, info) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast" + (info ? " info" : ""); t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 6000);
+}
+async function api(url, body) {
+  const r = await fetch(url, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function readSettings() {
+  const s = Object.assign({}, settings);
+  for (const f of fields) s[f] = $(f).value;
+  for (const c of checks) s[c] = $(c).checked;
+  s.count = +s.count; s.minLen = +s.minLen; s.maxLen = +s.maxLen;
+  s.lastVideo = $("video").value.trim();
+  return s;
+}
+function fillSettings(s) {
+  settings = s;
+  for (const f of fields) $(f).value = s[f];
+  for (const c of checks) $(c).checked = !!s[c];
+  if (!$("video").value && s.lastVideo) { $("video").value = s.lastVideo; info(); }
+}
+async function saveSettings(show) {
+  try { fillSettings(await api("/api/settings", readSettings())); if (show) toast("Uloženo.", true); }
+  catch (e) { toast(e.message); }
+}
+async function pickVideo() {
+  try { const r = await api("/api/pick", {}); if (r.path) { $("video").value = r.path; info(); } }
+  catch (e) { toast(e.message); }
+}
+async function info() {
+  const v = $("video").value.trim(); if (!v) return;
+  try {
+    const r = await api("/api/info?video=" + encodeURIComponent(v));
+    const m = Math.floor(r.duration / 60), s = Math.round(r.duration % 60);
+    let h = `<b>${esc(r.name)}</b>${r.episode ? " (díl " + r.episode + ")" : ""}, ${m}:${String(s).padStart(2,"0")} min, ${r.w}×${r.h}. Titulky: `;
+    for (const l of ["cs","sk","en","hu"]) h += r.subs[l] ? `<span title="${esc(r.subs[l])}">${l} ✓</span>` : `<span class="miss">${l} chybí</span>`;
+    $("found").innerHTML = h;
+  } catch (e) { $("found").innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+}
+$("video").addEventListener("change", info);
+async function make() {
+  const v = $("video").value.trim();
+  if (!v) { toast("Nejdřív vyber video."); return; }
+  try { await api("/api/make", {video: v, settings: readSettings()}); editing = {}; poll(); }
+  catch (e) { toast(e.message); }
+}
+async function openWhat(what, n) {
+  try { await api("/api/open?what=" + what + (n ? "&n=" + n : ""), {}); } catch (e) { toast(e.message); }
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function mmss(t) { t = Math.max(0, t); return Math.floor(t/60) + ":" + (t%60).toFixed(1).padStart(4,"0"); }
+function parseT(s) { s = String(s).trim().replace(",", "."); if (s.includes(":")) { const [m, x] = s.split(":"); return (+m)*60 + (+x); } return +s; }
+
+async function redo(n, swap) {
+  const body = {n};
+  if (swap) body.swap = true;
+  else {
+    body.hook = $("hook" + n).value;
+    body.start = parseT($("from" + n).value);
+    body.end = parseT($("to" + n).value);
+  }
+  try { await api("/api/rerender", body); delete editing[n]; poll(); } catch (e) { toast(e.message); }
+}
+
+function render(job) {
+  $("make").disabled = job.running; $("stop").disabled = !job.running;
+  if (!job.started || job.started.startsWith("0001")) return;
+  $("progressBox").style.display = "";
+  $("step").textContent = job.step + (job.running ? "…" : "");
+  $("bar").style.width = Math.round(job.progress * 100) + "%";
+  $("err").textContent = job.error || "";
+  const log = $("log"); const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 5;
+  log.textContent = (job.log || []).join("\n"); if (atEnd) log.scrollTop = log.scrollHeight;
+  if (!job.shorts || !job.shorts.length) { $("resultBox").style.display = "none"; return; }
+  $("resultBox").style.display = "";
+  const box = $("shorts");
+  for (const s of job.shorts) {
+    let card = $("card" + s.n);
+    if (!card) {
+      card = document.createElement("div"); card.className = "card"; card.id = "card" + s.n; box.appendChild(card);
+    }
+    const key = s.status + "|" + s.version + "|" + job.running;
+    if (card._key === key && s.status !== "vyrabim") continue;
+    if (editing[s.n] && card._key && s.status === "hotovo") continue;
+    card._key = key;
+    const media = s.status === "hotovo"
+      ? `<video controls preload="metadata" src="/media?n=${s.n}&v=${s.version}#t=1.5"></video>`
+      : `<div class="ph">${s.status === "vyrabim" ? "Vyrábím… " + Math.round(s.progress*100) + " %" : s.status === "chyba" ? '<span class="bad">' + esc(s.error) + "</span>" : "Čeká na řadu"}</div>`;
+    const dur = s.clip.segs.reduce((a, g) => a + g.b - g.a, 0);
+    let titles = "";
+    for (const l of ["cs","sk","en","hu"]) if (s.titles && s.titles[l]) titles += `<div><b>${l}</b> ${esc(s.titles[l])}</div>`;
+    card.innerHTML = `${media}
+      <h3>Short ${s.n}</h3>
+      <div class="meta">Z videa ${mmss(s.clip.start)}–${mmss(s.clip.end)} · ${Math.round(dur)} s · ${esc(s.clip.reason)}</div>
+      ${titles ? `<div class="t">${titles}</div>` : ""}
+      <details><summary>Upravit</summary>
+        <label>Háček nahoře (Enter = nový řádek)</label>
+        <textarea id="hook${s.n}" rows="3">${esc(s.clip.hook)}</textarea>
+        <div class="two"><div><label>Od</label><input type="text" id="from${s.n}" value="${mmss(s.clip.start)}"></div>
+        <div><label>Do</label><input type="text" id="to${s.n}" value="${mmss(s.clip.end)}"></div></div>
+        <div class="row" style="margin-top:8px"><button class="sm gold" ${job.running ? "disabled" : ""} onclick="redo(${s.n})">Vyrobit znovu</button></div>
+      </details>
+      <div class="row">
+        <button class="sm" ${job.running ? "disabled" : ""} onclick="redo(${s.n}, true)">🔄 Jiné místo</button>
+        ${s.status === "hotovo" ? `<button class="sm" onclick="openWhat('file', ${s.n})">📂 Ukázat soubor</button>` : ""}
+      </div>`;
+    card.querySelector("details").addEventListener("toggle", e => { editing[s.n] = e.target.open; });
+  }
+  for (const c of [...box.children]) if (+c.id.slice(4) > job.shorts.length) c.remove();
+}
+
+let timer = null;
+async function poll() {
+  clearTimeout(timer);
+  try {
+    const st = await api("/api/state");
+    $("ver").textContent = "verze " + st.version;
+    if (!settings) fillSettings(st.settings);
+    if (lastJob && lastJob.started !== st.job.started) { $("shorts").innerHTML = ""; }
+    lastJob = st.job;
+    render(st.job);
+    timer = setTimeout(poll, st.job.running ? 700 : 3000);
+  } catch (e) { timer = setTimeout(poll, 3000); }
+}
+poll();
+</script>
+</body>
+</html>
