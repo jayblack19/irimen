@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gypsi Vibe Radio</title>
+<style>
+  :root {
+    --bg: #120a16; --panel: #1d1222; --panel2: #26182c; --line: #3a2641;
+    --gold: #ffc83d; --pink: #ff4fa3; --red: #e0192e; --green: #2fd27a;
+    --text: #f6eef8; --muted: #b9a6bf;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 80% -10%, #3a1240 0%, transparent 60%), var(--bg);
+         color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+  .logo { font: 800 26px/1 "Segoe UI", sans-serif; letter-spacing: .5px; }
+  .logo b { color: var(--gold); } .logo i { color: var(--pink); font-style: normal; }
+  .pill { margin-left: auto; padding: 7px 14px; border-radius: 999px; font-weight: 700; background: var(--panel2); border: 1px solid var(--line); }
+  .pill.live { background: var(--red); border-color: var(--red); }
+  .pill.live::before { content: "● "; animation: blink 1.2s infinite; }
+  .pill.wait { background: #6b4a00; border-color: #a67400; }
+  @keyframes blink { 50% { opacity: .3; } }
+  main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; padding: 22px 28px; max-width: 1400px; margin: auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+  .preview { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 10px; overflow: hidden; }
+  .preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .preview .hint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+  .now { margin: 14px 0 4px; font-size: 24px; font-weight: 800; }
+  .next { color: var(--muted); }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+  .stats b { color: var(--text); }
+  .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; color: var(--text); background: var(--panel2); border: 1px solid var(--line); }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: default; filter: none; }
+  button.go { background: var(--red); border-color: var(--red); font-size: 17px; padding: 12px 24px; }
+  button.gold { background: var(--gold); color: #1b1200; border-color: var(--gold); }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  .row { display: flex; gap: 8px; }
+  input[type=text], input[type=password], input[type=number], select {
+    width: 100%; font: inherit; color: var(--text); background: #0f0812; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  input:focus, select:focus { outline: 2px solid var(--pink); border-color: transparent; }
+  .small { font-size: 13px; color: var(--muted); margin-top: 5px; }
+  .ok { color: var(--green); } .bad { color: #ff7a7a; }
+  .checks label { display: flex; gap: 10px; align-items: center; font-weight: 500; margin: 8px 0; }
+  details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 700; color: var(--gold); }
+  .log { background: #0b060d; border-radius: 9px; padding: 10px; height: 220px; overflow: auto; font: 12px/1.5 Consolas, monospace; color: #d6c8da; white-space: pre-wrap; }
+  .hist { max-height: 220px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+  .hist li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .hist span { color: var(--muted); display: inline-block; width: 50px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #3b0f1b; border: 1px solid #ff7a7a; color: #fff; padding: 12px 18px; border-radius: 10px; display: none; max-width: 90vw; z-index: 9; }
+  .toast.info { background: #0f3b23; border-color: var(--green); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .steps { margin: 0; padding-left: 20px; color: var(--muted); } .steps li { margin: 4px 0; }
+  .steps b { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>GYPSI VIBE</b> <i>RADIO</i></div>
+  <div class="small" id="ver"></div>
+  <div class="pill" id="pill">Zastaveno</div>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>Vysílání</h2>
+      <div class="preview"><img id="prev" alt=""><div class="hint" id="prevHint">Klikni na „Náhled obrazu“</div></div>
+      <div class="now" id="now">—</div>
+      <div class="next" id="next"></div>
+      <div class="stats">
+        <div>Běží: <b id="uptime">—</b></div>
+        <div>Písní ve složce: <b id="tracks">—</b></div>
+        <div>Výpadky spojení: <b id="recon">0</b></div>
+      </div>
+      <div class="small" id="detail"></div>
+      <div class="buttons">
+        <button class="go" id="bLive">▶ Spustit vysílání na YouTube</button>
+        <button id="bSkip">⏭ Další písnička</button>
+        <button id="bStop">■ Zastavit</button>
+        <button id="bTest">🎬 Zkušební video (30 s)</button>
+        <button id="bPrev">🖼 Náhled obrazu</button>
+      </div>
+    </section>
+
+    <section style="margin-top:22px">
+      <div class="grid2">
+        <div><h2>Naposledy hrálo</h2><ul class="hist" id="hist"></ul></div>
+        <div><h2>Záznam</h2><div class="log" id="log"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Nastavení</h2>
+
+    <label>1. Složka s písničkami</label>
+    <div class="row"><input type="text" id="musicDir" placeholder="např. C:\Users\…\Music\Gypsi Vibe"><button data-pick="music" data-target="musicDir">Vybrat…</button></div>
+    <div class="small" id="musicInfo">Jen vlastní písně Gypsi Vibe. Nové písně, které do složky přidáš, se samy zařadí do dalšího kola.</div>
+
+    <label>2. Klíč streamu z YouTube Studia</label>
+    <div class="row"><input type="password" id="streamKey" placeholder="vlož klíč (xxxx-xxxx-xxxx-xxxx-xxxx)" autocomplete="off"><button id="bShowKey" title="Ukázat">👁</button></div>
+    <div class="small" id="keyInfo"></div>
+    <ol class="steps small">
+      <li>Otevři <a href="#" id="lStudio" style="color:var(--gold)">YouTube Studio → Živé vysílání → Stream</a>.</li>
+      <li>Zkopíruj <b>Klíč streamu</b> a vlož ho sem. Klíč zůstane jen v tomto počítači (šifrovaně).</li>
+      <li>V nastavení streamu vypni <b>Automatické ukončení</b>, aby se po výpadku internetu vysílání samo navázalo.</li>
+    </ol>
+
+    <div class="grid2">
+      <div><label>Název rádia na obrazovce</label><input type="text" id="stationName"></div>
+      <div><label>Podtitulek</label><input type="text" id="tagline"></div>
+    </div>
+
+    <div class="grid2">
+      <div><label>Kvalita</label>
+        <select id="quality"><option value="720p">720p (doporučeno, šetří internet)</option><option value="1080p">1080p (potřebuje rychlejší upload)</option></select></div>
+      <div><label>Obrázek se mění po (s)</label><input type="number" id="slideSeconds" min="5" max="120"></div>
+    </div>
+
+    <div class="checks">
+      <label><input type="checkbox" id="shuffle"> Hrát náhodně (shuffle)</label>
+      <label><input type="checkbox" id="normalize"> Vyrovnat hlasitost písní</label>
+      <label><input type="checkbox" id="styleBlocks"> Hrát v blocích podle stylů (každá podsložka = jeden styl, např. „1 Balady“, „2 Čardáš“)</label>
+      <label style="margin-left:28px">Písní v jednom bloku: <input type="number" id="blockSize" min="1" max="30" style="width:80px"></label>
+      <label><input type="checkbox" id="autoStart"> Po zapnutí počítače začít vysílat samo (když jsi při instalaci zaškrtl „Spouštět s Windows“)</label>
+    </div>
+
+    <details>
+      <summary>Výzvy na obrazovce (odběr, členství…)</summary>
+      <label>Jedna výzva na řádek, střídají se v růžovém pruhu vpravo nahoře</label>
+      <textarea id="promos" rows="8" style="width:100%;font:inherit;color:var(--text);background:#0f0812;border:1px solid var(--line);border-radius:9px;padding:10px 12px"></textarea>
+      <label>Jedna výzva svítí (s)</label><input type="number" id="promoSeconds" min="8" max="300">
+    </details>
+
+    <details>
+      <summary>Pozadí a jingly</summary>
+      <label>Vlastní složka s obrázky na pozadí (nepovinné)</label>
+      <div class="row"><input type="text" id="imagesDir" placeholder="prázdné = obrázky z klipu Lokes lokes"><button data-pick="images" data-target="imagesDir">Vybrat…</button></div>
+      <div class="small" id="imgInfo"></div>
+      <label>Nebo video na pozadí, které se bude točit dokola (nepovinné)</label>
+      <div class="row"><input type="text" id="bgVideo" placeholder="např. smyčka.mp4"><button data-pick="video" data-target="bgVideo">Vybrat…</button></div>
+      <label>Složka s jingly / hláškami rádia (nepovinné)</label>
+      <div class="row"><input type="text" id="jingleDir" placeholder="krátké nahrávky „Posloucháte Gypsi Vibe Radio“"><button data-pick="jingles" data-target="jingleDir">Vybrat…</button></div>
+      <label>Jingle po každých N písničkách</label><input type="number" id="jingleEvery" min="0" max="50">
+    </details>
+
+    <details>
+      <summary>Pro pokročilé</summary>
+      <label>Adresa serveru (RTMP)</label><input type="text" id="rtmpUrl">
+      <div class="small">Pro YouTube nech rtmp://a.rtmp.youtube.com/live2</div>
+      <div class="buttons"><button id="bClearKey">Smazat uložený klíč</button><button id="bData">Otevřít složku s daty a záznamem</button><button id="bQuit">Ukončit aplikaci</button></div>
+    </details>
+
+    <div class="buttons"><button class="gold" id="bSave">💾 Uložit nastavení</button></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize","promoSeconds"];
+const checks = ["shuffle","normalize","autoStart","styleBlocks"];
+let loaded = false, dirty = false, lastState = "";
+
+function toast(msg, info) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast" + (info ? " info" : ""); t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", info ? 3500 : 7000);
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: {"Content-Type": "application/json"}, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function fmt(sec) {
+  if (!sec) return "—";
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (d ? d + " d " : "") + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+function fillConfig(c) {
+  fields.forEach(f => $(f).value = c[f] ?? "");
+  checks.forEach(f => $(f).checked = !!c[f]);
+  $("promos").value = (c.promos || []).join("\n");
+  $("ver").textContent = "verze " + c.version;
+  $("keyInfo").innerHTML = c.hasKey ? '<span class="ok">✔ Klíč je uložený.</span> Nový vlož jen když ho chceš změnit.' : '<span class="bad">Klíč zatím není uložený.</span>';
+  updateCounts(c);
+  dirty = false;
+}
+function updateCounts(c) {
+  $("musicInfo").innerHTML = c.musicDir ? (c.musicCount ? '<span class="ok">✔ Nalezeno písní: ' + c.musicCount + '</span>' : '<span class="bad">Ve složce nejsou žádné písně.</span>') + " Nové písně se samy zařadí do dalšího kola." : "Jen vlastní písně Gypsi Vibe.";
+  $("imgInfo").textContent = "Obrázků na pozadí: " + c.imageCount;
+}
+function collect() {
+  const c = {};
+  fields.forEach(f => c[f] = $(f).value.trim());
+  c.slideSeconds = parseInt(c.slideSeconds) || 20;
+  c.jingleEvery = parseInt(c.jingleEvery) || 0;
+  c.blockSize = parseInt(c.blockSize) || 4;
+  c.promoSeconds = parseInt(c.promoSeconds) || 20;
+  c.promos = $("promos").value.split("\n").map(s => s.trim()).filter(Boolean);
+  checks.forEach(f => c[f] = $(f).checked);
+  c.streamKey = $("streamKey").value.trim();
+  return c;
+}
+async function save(quiet) {
+  const c = await api("/api/config", collect());
+  $("streamKey").value = "";
+  fillConfig(c);
+  if (!quiet) toast("Nastavení uloženo.", true);
+}
+async function refresh() {
+  try {
+    const { engine: e, config: c } = await api("/api/state");
+    if (!loaded) { fillConfig(c); loaded = true; }
+    else if (!dirty) updateCounts(c);
+    const labels = { stopped: "Zastaveno", preparing: "Připravuji…", live: "ŽIVĚ", reconnecting: "Obnovuji spojení…", test: "Zkušební video…" };
+    $("pill").textContent = labels[e.state] || e.state;
+    $("pill").className = "pill " + (e.state === "live" ? "live" : (e.state === "stopped" ? "" : "wait"));
+    $("now").textContent = e.now || (e.state === "stopped" ? "—" : "…");
+    $("next").textContent = e.next ? "Další: " + e.next : "";
+    $("uptime").textContent = fmt(e.uptime);
+    $("tracks").textContent = e.tracks || c.musicCount || "—";
+    $("recon").textContent = e.reconnects;
+    $("detail").textContent = e.detail || "";
+    const running = e.state !== "stopped";
+    $("bLive").disabled = running; $("bTest").disabled = running;
+    $("bStop").disabled = !running; $("bSkip").disabled = !(e.state === "live" || e.state === "test");
+    $("hist").innerHTML = e.history.map(h => "<li><span>" + h.at + "</span>" + esc(h.title) + "</li>").join("");
+    const log = $("log"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 10;
+    log.textContent = e.logs.join("\n");
+    if (atBottom) log.scrollTop = log.scrollHeight;
+    lastState = e.state;
+  } catch (err) {
+    $("pill").textContent = "Aplikace neběží"; $("pill").className = "pill";
+  }
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+document.querySelectorAll("input,select,textarea").forEach(el => el.addEventListener("input", () => dirty = true));
+document.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => {
+  try { const r = await api("/api/pick?kind=" + b.dataset.pick, {}); if (r.path) { $(b.dataset.target).value = r.path; dirty = true; await save(true); } }
+  catch (e) { toast(e.message); }
+});
+$("bSave").onclick = () => save().catch(e => toast(e.message));
+$("bShowKey").onclick = () => { const k = $("streamKey"); k.type = k.type === "password" ? "text" : "password"; };
+$("bLive").onclick = async () => {
+  try { if (dirty || $("streamKey").value) await save(true); await api("/api/start?mode=live", {}); toast("Startuji vysílání. Za chvíli ho uvidíš v YouTube Studiu.", true); }
+  catch (e) { toast(e.message); }
+};
+$("bTest").onclick = async () => {
+  try { if (dirty) await save(true); await api("/api/start?mode=test", {}); toast("Natáčím 30 s zkušebního videa, pak se samo otevře.", true); }
+  catch (e) { toast(e.message); }
+};
+$("bStop").onclick = () => api("/api/stop", {}).catch(e => toast(e.message));
+$("bSkip").onclick = () => api("/api/skip", {}).catch(e => toast(e.message));
+$("bPrev").onclick = async () => {
+  try { if (dirty) await save(true); } catch (e) { toast(e.message); return; }
+  $("prevHint").textContent = "Vykresluji náhled…"; $("prevHint").style.display = "grid";
+  const img = $("prev"); img.onload = () => $("prevHint").style.display = "none";
+  img.onerror = () => { $("prevHint").textContent = "Náhled se nepovedl, viz Záznam."; };
+  img.src = "/api/preview.png?t=" + Date.now();
+};
+$("lStudio").onclick = ev => { ev.preventDefault(); api("/api/open?what=studio", {}); };
+$("bData").onclick = () => api("/api/open?what=data", {});
+$("bClearKey").onclick = async () => {
+  if (!confirm("Opravdu smazat uložený klíč streamu?")) return;
+  const c = collect(); c.clearKey = true; c.streamKey = "";
+  fillConfig(await api("/api/config", c)); toast("Klíč smazán.", true);
+};
+$("bQuit").onclick = async () => { await api("/api/stop", {}); await api("/api/quit", {}); document.body.innerHTML = "<h1 style='padding:40px'>Aplikace je vypnutá. Okno můžeš zavřít.</h1>"; };
+
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>
