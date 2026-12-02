@@ -10,7 +10,6 @@ Irimen řídí **jen Gypsi Vibe**. Ostatní kanály (DJ Romani Lord, Coded Harmo
 - [tym/role.md](tym/role.md): role týmu, kdo co dělá a jakým nástrojem
 - [tym/tydenni-rytmus.md](tym/tydenni-rytmus.md): jak tým pracuje během týdne
 - [sablony/](sablony/): šablony zadání pro Suno, videoklip, metadata a Shorts
-- [modelarna/](modelarna/): samostatný projekt – webové tržiště 3D modelů pro tisk (PrintMarket)
 
 ## Nástroje
 
