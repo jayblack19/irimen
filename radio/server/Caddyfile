@@ -1,0 +1,10 @@
+__HOST__ {
+	basic_auth {
+		jiri __HASH__
+	}
+	reverse_proxy 127.0.0.1:47811 {
+		# panel věří jen sám sobě: tváříme se jako místní prohlížeč
+		header_up Host 127.0.0.1:47811
+		header_up -Origin
+	}
+}

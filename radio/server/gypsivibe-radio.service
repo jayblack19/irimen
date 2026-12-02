@@ -1,0 +1,16 @@
+[Unit]
+Description=Gypsi Vibe Radio (24/7 YouTube live)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=radio
+WorkingDirectory=/opt/gypsivibe-radio
+ExecStart=/opt/gypsivibe-radio/GypsiVibeRadio -autostart -no-browser
+Restart=always
+RestartSec=10
+KillMode=control-group
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
