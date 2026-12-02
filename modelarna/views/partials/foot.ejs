@@ -1,0 +1,17 @@
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div>
+      <strong><%= config.siteName %></strong> · <%= t('site.tagline') %><br>
+      <span class="muted"><%= t('footer.fee', { rest: 100 - config.platformFeePercent }) %></span>
+    </div>
+    <div class="lang">
+      <%= t('footer.lang') %>:
+      <% Object.entries(locales).forEach(function ([code, name]) { %>
+        <a href="<%= langUrl(code) %>" class="<%= code === locale ? 'active' : '' %>"><%= name %></a>
+      <% }) %>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

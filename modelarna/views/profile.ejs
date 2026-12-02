@@ -1,0 +1,13 @@
+<%- include('partials/head') %>
+<section class="profile-head">
+  <div class="avatar avatar-lg"><%= profile.name.slice(0, 1).toUpperCase() %></div>
+  <div>
+    <h1><%= profile.name %></h1>
+    <div class="muted small">@<%= profile.username %> · <%= t('profile.joined') %> <%= date(profile.created_at) %></div>
+    <% if (profile.bio) { %><p class="prose"><%= profile.bio %></p><% } %>
+  </div>
+</section>
+<h2 class="section-title"><%= t('profile.models') %> (<%= models.length %>)</h2>
+<% if (!models.length) { %><p class="empty"><%= t('profile.none') %></p><% } %>
+<div class="grid"><% models.forEach(function (m) { %><%- include('partials/card', { m }) %><% }) %></div>
+<%- include('partials/foot') %>

@@ -1,0 +1,30 @@
+<%- include('partials/head') %>
+<h1><%= t('browse.title') %> <span class="muted small">(<%= total %>)</span></h1>
+<form class="filters" method="get" action="/models">
+  <input type="search" name="q" value="<%= q %>" placeholder="<%= t('home.search') %>">
+  <select name="category">
+    <option value=""><%= t('browse.all') %></option>
+    <% categories.forEach(function (c) { %><option value="<%= c %>" <%= c === category ? 'selected' : '' %>><%= t('cat.' + c) %></option><% }) %>
+  </select>
+  <select name="sort">
+    <% ['new', 'popular', 'priceAsc', 'priceDesc'].forEach(function (s) { %>
+      <option value="<%= s %>" <%= s === sort ? 'selected' : '' %>><%= t('browse.sort.' + s) %></option>
+    <% }) %>
+  </select>
+  <label class="check"><input type="checkbox" name="free" value="1" <%= free ? 'checked' : '' %>> <%= t('browse.freeOnly') %></label>
+  <button class="btn"><%= t('browse.filter') %></button>
+</form>
+
+<% if (!models.length) { %>
+  <p class="empty"><%= t('browse.none') %></p>
+<% } else { %>
+  <div class="grid"><% models.forEach(function (m) { %><%- include('partials/card', { m }) %><% }) %></div>
+  <% if (pages > 1) { %>
+    <nav class="pager">
+      <% if (page > 1) { %><a class="btn btn-ghost" href="<%= pageUrl(page - 1) %>">← <%= t('browse.prev') %></a><% } %>
+      <span><%= page %> / <%= pages %></span>
+      <% if (page < pages) { %><a class="btn btn-ghost" href="<%= pageUrl(page + 1) %>"><%= t('browse.next') %> →</a><% } %>
+    </nav>
+  <% } %>
+<% } %>
+<%- include('partials/foot') %>

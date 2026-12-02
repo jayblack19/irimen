@@ -1,0 +1,23 @@
+<%- include('partials/head') %>
+<form class="narrow card-form" method="post" action="/account">
+  <h1><%= t('account.title') %></h1>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label><%= t('auth.email') %><input value="<%= user.email %>" disabled></label>
+  <label><%= t('auth.name') %><input name="name" value="<%= user.name %>" required maxlength="60"></label>
+  <label><%= t('account.country') %>
+    <select name="country">
+      <option value="">—</option>
+      <% countries.forEach(function (c) { %><option value="<%= c.code %>" <%= c.code === user.country ? 'selected' : '' %>><%= c.name %></option><% }) %>
+    </select>
+  </label>
+  <label><%= t('account.bio') %><textarea name="bio" rows="4" maxlength="1000"><%= user.bio %></textarea></label>
+  <% if (user.is_designer) { %>
+    <input type="hidden" name="is_designer" value="on">
+    <label><%= t('account.payoutInfo') %><input name="payout_info" value="<%= user.payout_info %>" maxlength="300"></label>
+  <% } else { %>
+    <label class="check"><input type="checkbox" name="is_designer"> <%= t('account.becomeDesigner') %></label>
+  <% } %>
+  <button class="btn"><%= t('account.save') %></button>
+  <p class="muted small"><a href="/u/<%= user.username %>">/u/<%= user.username %></a></p>
+</form>
+<%- include('partials/foot') %>

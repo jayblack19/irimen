@@ -1,0 +1,103 @@
+<%- include('partials/head') %>
+<% if (!model.published) { %><div class="flash flash-info"><%= t('model.unpublished') %></div><% } %>
+<div class="model-page">
+  <div class="gallery">
+    <div class="gallery-main">
+      <% if (images.length) { %><img id="mainImg" src="<%= images[0] %>" alt="<%= model.title %>"><% } %>
+      <% if (previewUrl) { %><div id="viewer" class="viewer" hidden data-src="<%= previewUrl %>"></div><% } %>
+    </div>
+    <div class="thumbs">
+      <% images.forEach(function (src) { %>
+        <button class="thumb" data-img="<%= src %>"><img src="<%= src %>" alt=""></button>
+      <% }) %>
+      <% if (previewUrl) { %>
+        <button class="thumb thumb-3d" data-viewer="1" title="<%= t('model.viewerHint') %>">3D</button>
+      <% } %>
+    </div>
+  </div>
+
+  <aside class="buy-box">
+    <div class="muted small"><a href="/models?category=<%= model.category %>"><%= t('cat.' + model.category) %></a></div>
+    <h1><%= model.title %></h1>
+    <p><%= t('model.by') %> <a href="/u/<%= model.designer_username %>"><strong><%= model.designer_name %></strong></a>
+      <% if (avg) { %> · ★ <%= avg.toFixed(1) %> (<%= reviews.length %>)<% } %></p>
+    <div class="big-price"><%= price(model.price_cents) %></div>
+
+    <% if (isOwner) { %>
+      <p class="muted"><%= t('model.yours') %></p>
+      <div class="row">
+        <a class="btn" href="/download/<%= model.id %>"><%= t('model.download') %></a>
+        <a class="btn btn-ghost" href="/dashboard/models/<%= model.id %>/edit"><%= t('model.edit') %></a>
+      </div>
+    <% } else if (owned) { %>
+      <p class="ok"><%= t('model.owned') %></p>
+      <a class="btn btn-lg btn-block" href="/download/<%= model.id %>"><%= t('model.download') %></a>
+    <% } else if (!user) { %>
+      <a class="btn btn-lg btn-block" href="/login?next=/m/<%= model.slug %>"><%= model.price_cents ? t('model.loginToBuy') : t('model.getFree') %></a>
+    <% } else if (model.published) { %>
+      <form action="/buy/<%= model.id %>" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-lg btn-block"><%= model.price_cents ? t('model.buy', { price: price(model.price_cents) }) : t('model.getFree') %></button>
+      </form>
+    <% } %>
+    <% if (model.price_cents) { %><p class="muted small secure">🔒 <%= t('model.secure') %></p><% } %>
+
+    <dl class="facts">
+      <dt><%= t('model.license') %></dt><dd><%= t('lic.' + model.license) %></dd>
+      <dt><%= t('model.files') %></dt><dd><%= model.file_name.split('.').pop().toUpperCase() %> · <%= bytes(model.file_size) %></dd>
+      <dt><%= t('model.downloads') %></dt><dd><%= model.downloads %></dd>
+      <dt><%= t('model.published') %></dt><dd><%= date(model.created_at) %></dd>
+    </dl>
+  </aside>
+</div>
+
+<section class="model-text">
+  <h2><%= t('model.description') %></h2>
+  <div class="prose"><%= model.description %></div>
+  <% if (model.print_settings) { %>
+    <h3><%= t('model.printSettings') %></h3>
+    <div class="prose"><%= model.print_settings %></div>
+  <% } %>
+</section>
+
+<section id="reviews" class="model-text">
+  <h2><%= t('model.reviews') %></h2>
+  <% if (!reviews.length) { %><p class="muted"><%= t('model.noReviews') %></p><% } %>
+  <% reviews.forEach(function (r) { %>
+    <div class="review">
+      <div><span class="stars"><%= '★'.repeat(r.rating) %><span class="off"><%= '★'.repeat(5 - r.rating) %></span></span> <strong><%= r.name %></strong> <span class="muted small"><%= date(r.created_at) %></span></div>
+      <% if (r.body) { %><p><%= r.body %></p><% } %>
+    </div>
+  <% }) %>
+  <% if (canReview) { %>
+    <form class="card-form" action="/m/<%= model.slug %>/review" method="post">
+      <h3><%= t('model.writeReview') %></h3>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label><%= t('model.rating') %>
+        <select name="rating"><% [5, 4, 3, 2, 1].forEach(function (n) { %><option value="<%= n %>"><%= '★'.repeat(n) %></option><% }) %></select>
+      </label>
+      <label><%= t('model.reviewText') %><textarea name="body" rows="3" maxlength="2000"></textarea></label>
+      <button class="btn"><%= t('model.sendReview') %></button>
+    </form>
+  <% } %>
+</section>
+
+<% if (more.length) { %>
+  <h2 class="section-title"><%= t('model.moreFrom', { name: model.designer_name }) %></h2>
+  <div class="grid"><% more.forEach(function (m) { %><%- include('partials/card', { m }) %><% }) %></div>
+<% } %>
+
+<script>
+  document.querySelectorAll('.thumb[data-img]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var img = document.getElementById('mainImg'), v = document.getElementById('viewer');
+      if (v) v.hidden = true;
+      if (img) { img.hidden = false; img.src = b.dataset.img; }
+    });
+  });
+</script>
+<% if (previewUrl) { %>
+<script type="importmap">{ "imports": { "three": "/static/three/build/three.module.js", "three/addons/": "/static/three/examples/jsm/" } }</script>
+<script type="module" src="/static/js/viewer.js"></script>
+<% } %>
+<%- include('partials/foot') %>
