@@ -1,14 +1,14 @@
 # Baro Drom
 
-Hra ze světa seriálu „Šéfové z Gypsi Vibe“. Volné město shora (chůze, auta, rádio s hudbou Gypsi Vibe), příběhové mise a minihry. Zdarma, s reklamami za odměnu.
+Běžecká 3D hra ze světa seriálu „Šéfové z Gypsi Vibe“ (Jiří 3. 12. vybral tento styl místo volného města). Zdarma, s reklamami za odměnu.
 
 - Návrh hry: https://claude.ai/artifact/3wmxEnvtgb3gAdQRdzMY4K
-- Engine: Phaser 3.80.1 (`www/phaser.min.js`), čistý JavaScript bez sestavování.
+- Engine: three.js r149 (`www/three.min.js`), čistý JavaScript bez sestavování (`www/runner.js`).
 - Cíl: prohlížeč na PC i mobilu, později Android přes Capacitor (složka `www/` = webDir).
 
 ## Hratelná ukázka
 
-Kapitola 2, mise „Kde jsou děti?“: Báro Fero hledá ve městě svých 9 dětí. Obsahuje úvodní dialog, chůzi, Ferovu káru, provoz, minimapu, rádio se 4 vlastními skladbami, lajky, Gejzovu zlatou kazetu (napojení na seriál), ukázku reklamy za nápovědu a výsledkovou obrazovku.
+Báro Fero utíká ulicemi Bachtalo Foros před gorilou z MegaBeatu: 3 pruhy, skok, skluz, zlaťáky, překážky (plotky, prádlo, auta, vagony). Vylepšení: Ferova kára (nezranitelnost), Mirkovy housle (magnet), Ricův mobil (2× zlaťáky). Během běhů se sbírá 9 Ferových dětí a Gejzova zlatá kazeta (napojení na seriál). Odemykání postav za zlaťáky (Bengory, Rico, Mirek), rekord a postup v localStorage, pokračování za reklamu (zatím jen ukázka), rádio se 4 vlastními skladbami.
 
 Spuštění lokálně:
 
@@ -18,6 +18,6 @@ python3 -m http.server 8000
 # otevři http://localhost:8000
 ```
 
-Ovládání: PC šipky/WASD, E auto, R rádio, H nápověda. Mobil: palcem vlevo pohyb, tlačítka vpravo.
+Ovládání: PC šipky/WASD (nahoru skok, dolů skluz, mezerník skok). Mobil: swipe doleva/doprava/nahoru/dolů, ťuknutí = skok.
 
 Hudba v `www/assets/` jsou jen vlastní skladby Gypsi Vibe (žádné covery).
