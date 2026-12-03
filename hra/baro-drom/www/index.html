@@ -1,0 +1,93 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Baro Drom</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game
+   IDEA a 3D running chase down the sunset streets of Bachtalo Foros, collecting Gypsi Vibe gold records
+   PICTURE the running street fills the whole screen
+   COLOUR night plum panels, gold records, wine red over a warm sunset city
+   TYPE Rubik 800 + Rubik 500
+   LAYOUT full-screen canvas, score top corners, touch pads in the bottom corners, menus left */
+:root{color-scheme:dark;--gold:#f4c54a;--wine:#7a1530;--panel:rgba(20,13,22,.82);--ink:#2a1a12;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#140d16;overflow:hidden;font:500 16px Rubik,system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:5;pointer-events:none}
+#score{top:calc(10px + var(--st));left:calc(10px + var(--sl));background:var(--panel);border:2px solid var(--gold);border-radius:12px;padding:7px 13px;line-height:1.3}
+#score b{font-weight:800;font-size:24px;font-variant-numeric:tabular-nums}
+#score div{font-size:13px;color:#f7e9d4}
+#coins{top:calc(10px + var(--st));right:calc(10px + var(--sr));background:var(--panel);border:2px solid var(--gold);border-radius:12px;padding:7px 13px;text-align:right;line-height:1.3}
+#coins b{font-weight:800;font-size:24px;color:var(--gold);font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:8px}
+#coins b::before{content:"";width:20px;height:20px;border-radius:50%;background:radial-gradient(circle,#c0392b 0 22%,#140d16 23% 27%,#f4c54a 28% 100%);box-shadow:0 0 0 1px #a8801a}
+#coins div{font-size:13px;color:#ffb3c8}
+#pw{top:calc(84px + var(--st));left:calc(10px + var(--sl));display:grid;gap:6px}
+#pw div{background:var(--panel);border-left:6px solid var(--gold);border-radius:8px;padding:5px 10px;font-weight:800;font-size:14px}
+#pause{position:fixed;z-index:7;top:calc(10px + var(--st));left:50%;transform:translateX(-50%);width:48px;height:48px;border-radius:50%;border:2px solid var(--gold);background:var(--panel);color:#fff;font:800 18px Rubik,system-ui,sans-serif;cursor:pointer}
+#radio{position:fixed;z-index:7;top:calc(66px + var(--st));left:50%;transform:translateX(-50%);background:var(--panel);color:var(--gold);padding:5px 12px;border-radius:16px;font-size:13px;white-space:nowrap;border:0;font-family:inherit;cursor:pointer;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+#toast{top:30%;left:50%;transform:translateX(-50%);background:rgba(122,21,48,.94);padding:10px 18px;border-radius:12px;font-weight:800;font-size:18px;text-align:center;max-width:min(680px,90vw);transition:opacity .4s}
+.pad{position:fixed;z-index:6;display:grid;gap:12px;bottom:calc(16px + var(--sb))}
+.pad.l{left:calc(16px + var(--sl));grid-template-columns:auto auto}
+.pad.r{right:calc(16px + var(--sr))}
+.pad button{width:clamp(64px,17vw,86px);height:clamp(64px,17vw,86px);border-radius:22px;border:3px solid rgba(244,197,74,.85);background:rgba(20,13,22,.5);color:#fff;font:800 30px Rubik,system-ui,sans-serif;touch-action:none;cursor:pointer;display:grid;place-items:center;line-height:1}
+.pad button small{display:block;font-size:11px;font-weight:800;margin-top:-6px}
+.pad button.on{background:rgba(122,21,48,.85);transform:scale(.94)}
+#dlg{position:fixed;z-index:20;left:50%;bottom:calc(12px + var(--sb));transform:translateX(-50%);width:min(1000px,calc(100vw - 24px));min-height:150px;background:rgba(20,13,22,.95);border:3px solid var(--gold);border-radius:16px;padding:16px 18px 16px 200px;cursor:pointer}
+#dlg img{position:absolute;left:8px;bottom:0;height:230px;max-width:190px;object-fit:contain;object-position:bottom}
+#dlg h3{margin:0 0 6px;color:var(--gold);font-weight:800;font-size:22px}
+#dlg p{margin:0;font-size:20px;line-height:1.35}
+#dlg small{position:absolute;right:14px;bottom:8px;color:#e9b8c4;font-size:13px}
+.card{position:fixed;z-index:25;left:50%;top:18%;transform:translateX(-50%);width:min(620px,92vw);background:#fff8e6;color:var(--ink);border:4px solid var(--gold);border-radius:16px;padding:12px 16px;animation:pop .25s ease-out;pointer-events:none}
+.card h3{margin:0 0 4px;color:var(--wine);font-weight:800;font-size:20px}
+.card p{margin:0;font-size:16px}
+@keyframes pop{from{transform:translateX(-50%) scale(.7);opacity:0}}
+.full{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px}
+#ad{background:rgba(0,0,0,.93)}
+#ad h2{color:var(--gold);font-size:32px;margin:0 0 10px}
+#ad b{display:block;font-size:56px;margin-top:20px}
+#paused{background:rgba(20,13,22,.8);flex-direction:column;gap:6px}
+#paused h2{color:var(--gold);font-size:44px;margin:0}
+#menu{background:linear-gradient(90deg,rgba(20,13,22,.88),rgba(20,13,22,.4) 62%,rgba(20,13,22,0));justify-content:flex-start;padding-left:max(6vw,16px,var(--sl));overflow-y:auto}
+#menu .in{text-align:left;max-width:560px}
+#menu h1{font-weight:800;font-size:clamp(46px,9vw,96px);line-height:1;margin:0;color:var(--gold);text-shadow:4px 6px 0 #000}
+#menu h2{font-size:clamp(17px,2.6vw,24px);margin:12px 0 4px;font-weight:800;line-height:1.25}
+#menu p{margin:6px 0;color:#f7e9d4}
+#menu .ctl{font-size:14px;margin-top:14px;line-height:1.5;color:#f7e9d4}
+#chars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+#chars button{background:var(--panel);border:2px solid #5a4560;border-radius:12px;color:#fff;padding:9px 4px;font:800 14px Rubik,system-ui,sans-serif;cursor:pointer;line-height:1.3}
+#chars button.on{border-color:var(--gold);background:#3a1a30}
+#chars button small{display:block;font-weight:500;font-size:12px;color:#f4c54a}
+#chars button:disabled{opacity:.55;cursor:default}
+#menu .kids{margin-top:10px;font-size:14px;color:#ffb3c8}
+.go{margin-top:16px;background:var(--gold);color:var(--ink);font:800 30px Rubik,system-ui,sans-serif;border:0;border-radius:14px;padding:12px 56px;cursor:pointer}
+.go.alt{background:#fff8e6;font-size:20px;padding:12px 24px;margin-left:8px}
+#over{background:rgba(20,13,22,.86)}
+#over .box{background:#2a1630;border:4px solid var(--gold);border-radius:18px;padding:22px 26px;width:min(600px,94vw)}
+#over h2{color:var(--gold);font-size:34px;margin:0;line-height:1.1}
+#over .big{font-size:48px;font-weight:800;margin:6px 0}
+#over .q{color:#f7e9d4;font-size:17px;margin-top:10px;font-style:italic}
+#load{position:fixed;inset:0;z-index:40;background:#140d16;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--gold);font-weight:800;font-size:28px;gap:8px}
+#load small{color:#e9d9c4;font-size:15px;font-weight:500}
+@media (max-width:700px),(max-height:500px){#dlg{padding-left:120px;min-height:120px}#dlg img{height:160px;max-width:115px}#dlg p{font-size:16px}#score b,#coins b{font-size:20px}#pw{top:calc(100px + var(--st))}#over .big{font-size:38px}.go{font-size:24px;padding:10px 36px}.go.alt{font-size:17px;padding:10px 16px}#radio{top:calc(64px + var(--st))}}
+@media (max-height:500px){#menu h2{display:none}#chars{margin-top:8px}}
+</style>
+<canvas id="gl"></canvas>
+<div id="load">Baro Drom<small id="loadst">Stavím ulici…</small></div>
+<div id="score" class="hud" hidden><b id="sDist">0 m</b><div id="sBest">Rekord 0 m</div></div>
+<div id="coins" class="hud" hidden><b id="sCoin">0</b><div id="sKids">Děti 0 / 9</div></div>
+<div id="pw" class="hud"></div>
+<button id="pause" hidden aria-label="Pauza">II</button>
+<button id="radio" hidden></button>
+<div id="toast" class="hud" style="opacity:0"></div>
+<div class="pad l" id="padL" hidden><button data-k="left" aria-label="Doleva">◀</button><button data-k="right" aria-label="Doprava">▶</button></div>
+<div class="pad r" id="padR" hidden><button data-k="jump" aria-label="Skok">▲<small>skok</small></button><button data-k="slide" aria-label="Skluz">▼<small>skluz</small></button></div>
+<div id="dlg" hidden><img id="dImg" alt=""><h3 id="dName"></h3><p id="dText"></p><small>ťukni / mezerník ▸</small></div>
+<div id="ad" class="full" hidden><div><h2>Tady bude krátká reklama</h2><div>V hotové hře si ji hráč pustí sám a za odměnu pokračuje v běhu. Tím hra vydělává.</div><b id="adN">3</b></div></div>
+<div id="paused" class="full" hidden><h2>Pauza</h2><button class="go" id="resume">Pokračovat</button><button class="go alt" id="pMenu" style="margin-left:0">Menu</button></div>
+<div id="menu" class="full" hidden><div class="in"><h1>BARO DROM</h1><p>Běžecká hra ze světa Šéfové z Gypsi Vibe</p><h2>Utíkej ulicemi Bachtalo Foros, sbírej zlaté desky Gypsi Vibe a najdi devět Ferových dětí.</h2><div id="chars"></div><div class="kids" id="mKids"></div><button class="go" id="play">BĚŽ!</button><div class="ctl" id="ctl">PC: šipky nebo WASD, nahoru skok, dolů skluz, mezerník skok, P pauza.<br>Mobil: přejeď prstem nebo použij tlačítka dole.</div></div></div>
+<div id="over" class="full" hidden><div class="box"><h2 id="oTitle">Chytili tě!</h2><div class="big" id="oDist">0 m</div><div id="oLine"></div><div class="q" id="oQuote"></div><button class="go" id="oAd">Pokračovat za reklamu</button><button class="go alt" id="oAgain">Znovu</button><button class="go alt" id="oMenu">Menu</button></div></div>
+<script src="three.min.js" charset="utf-8"></script>
+<script src="runner.js" charset="utf-8"></script>
