@@ -1,0 +1,20 @@
+<title>Baro Drom</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game
+   IDEA a night city of the Gypsi Vibe series seen from above
+   PICTURE the game itself fills the screen
+   COLOUR deep night plum ground, gold, wine red
+   TYPE Rubik 800 + Rubik 500
+   LAYOUT one full-screen canvas, letterboxed on any device */
+html,body{height:100%;margin:0;background:#140d16;overflow:hidden}
+#hra{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#nacitam{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f4c54a;font:800 28px Rubik,system-ui,sans-serif;gap:10px;text-align:center;padding:16px}
+#nacitam small{font:500 16px Rubik,system-ui,sans-serif;color:#e9d9c4}
+</style>
+<div id="nacitam">Baro Drom<small id="stav">Načítám hru…</small></div>
+<div id="hra"></div>
+<script src="phaser.min.js" charset="utf-8"></script>
+<script src="game.js" charset="utf-8"></script>
