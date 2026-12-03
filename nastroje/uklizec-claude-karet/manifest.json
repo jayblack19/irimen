@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Uklízeč Claude karet",
+  "version": "1.0.0",
+  "description": "Automaticky zavírá neaktivní karty ve skupinách „Claude“. Rádio, živé vysílání, nahrávání, připnuté a vlastní karty nechává být.",
+  "permissions": ["tabs", "tabGroups", "alarms", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Uklízeč Claude karet", "default_popup": "popup.html", "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" } },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}
