@@ -5,6 +5,8 @@
 //	gv-upload check                 ověří, že je profil přihlášený ke kanálu
 //	gv-upload upload <soubor.mp4> [--title "Název"]
 //	                                nahraje video jako koncept a vypíše odkaz
+//	gv-upload thumb <videoId>=<obrazek.jpg> [...]
+//	                                nastaví vlastní miniaturu existujícím videím
 package main
 
 import (
@@ -63,6 +65,8 @@ func main() {
 		})
 	case "upload":
 		err = upload(os.Args[2:])
+	case "thumb":
+		err = thumbs(os.Args[2:])
 	default:
 		usage()
 		os.Exit(2)
@@ -345,4 +349,96 @@ func videoID(u string) string {
 		}
 	}
 	return ""
+}
+
+// thumbs sets a custom thumbnail on existing videos: args are videoId=path pairs.
+func thumbs(args []string) error {
+	type job struct{ id, path string }
+	var jobs []job
+	for _, a := range args {
+		i := strings.Index(a, "=")
+		if i < 1 {
+			return fmt.Errorf("špatný argument %q (čekám videoId=cesta)", a)
+		}
+		abs, err := filepath.Abs(a[i+1:])
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(abs); err != nil {
+			return fmt.Errorf("obrázek nenalezen: %w", err)
+		}
+		jobs = append(jobs, job{a[:i], abs})
+	}
+	if len(jobs) == 0 {
+		return errors.New("chybí videoId=cesta")
+	}
+	failed := 0
+	err := withBrowser(time.Duration(len(jobs))*3*time.Minute+5*time.Minute, func(ctx context.Context) error {
+		if err := openStudio(ctx, studioURL); err != nil {
+			return err
+		}
+		for _, j := range jobs {
+			if err := setThumb(ctx, j.id, j.path); err != nil {
+				failed++
+				fmt.Printf("CHYBA %s: %v\n", j.id, err)
+			} else {
+				fmt.Printf("OK %s\n", j.id)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d z %d miniatur se nepodařilo nastavit", failed, len(jobs))
+	}
+	fmt.Println("HOTOVO všechny miniatury nastaveny")
+	return nil
+}
+
+func setThumb(ctx context.Context, id, path string) error {
+	if err := chromedp.Run(ctx, chromedp.Navigate("https://studio.youtube.com/video/"+id+"/edit")); err != nil {
+		return err
+	}
+	sel := `input[type="file"][accept*="image"]`
+	wctx, c := context.WithTimeout(ctx, 60*time.Second)
+	err := chromedp.Run(wctx, chromedp.WaitReady(sel, chromedp.ByQuery))
+	c()
+	if err != nil {
+		return errors.New("nenašel jsem pole pro miniaturu")
+	}
+	time.Sleep(2 * time.Second)
+	if err := chromedp.Run(ctx, chromedp.SetUploadFiles(sel, []string{path}, chromedp.ByQuery)); err != nil {
+		return fmt.Errorf("vložení obrázku selhalo: %w", err)
+	}
+	// wait for the Save button to become enabled, then click it
+	saveJS := `(()=>{const b=document.querySelector('ytcp-button#save');if(!b)return 'none';if(b.hasAttribute('disabled')||b.getAttribute('aria-disabled')==='true')return 'disabled';b.click();return 'clicked'})()`
+	var st string
+	for i := 0; i < 60; i++ {
+		time.Sleep(time.Second)
+		if err := chromedp.Run(ctx, chromedp.Evaluate(saveJS, &st)); err != nil {
+			return err
+		}
+		if st == "clicked" {
+			break
+		}
+	}
+	if st != "clicked" {
+		return fmt.Errorf("tlačítko Uložit se neaktivovalo (%s)", st)
+	}
+	// wait until saved (button disabled again)
+	doneJS := `(()=>{const b=document.querySelector('ytcp-button#save');return !b||b.hasAttribute('disabled')||b.getAttribute('aria-disabled')==='true'})()`
+	for i := 0; i < 60; i++ {
+		time.Sleep(time.Second)
+		var done bool
+		if err := chromedp.Run(ctx, chromedp.Evaluate(doneJS, &done)); err != nil {
+			return err
+		}
+		if done {
+			time.Sleep(2 * time.Second)
+			return nil
+		}
+	}
+	return errors.New("uložení se nedokončilo")
 }
