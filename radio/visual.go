@@ -177,7 +177,7 @@ func filterGraph(c Config) string {
 	g := []string{
 		fmt.Sprintf("[1:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,fps=30,scale=out_range=tv,format=yuv420p[bg0]", W, H, W, H),
 		"[0:a]asplit=2[aout][aviz]",
-		fmt.Sprintf("[aviz]showwaves=s=%dx%d:mode=cline:rate=30:scale=sqrt:draw=full:colors=0xFFC83D|0xFF4FA3,format=rgba,colorchannelmixer=aa=0.7[wave]", W, waveH),
+		fmt.Sprintf("[aviz]showwaves=s=%dx%d:mode=cline:rate=30:scale=sqrt:draw=full:colors=0xFFC83D|0xFFE9A8,format=rgba,colorchannelmixer=aa=0.7[wave]", W, waveH),
 		fmt.Sprintf("[2:v]scale=%d:%d,format=rgba[shade]", W, H),
 		fmt.Sprintf("[3:v]scale=%d:%d,format=rgba,rotate=a='t*0.9':c=none:ow=iw:oh=ih[vinyl]", vin, vin),
 		"[bg0][shade]overlay=0:0:eof_action=repeat:format=auto[bg1]",
@@ -212,7 +212,7 @@ func filterGraph(c Config) string {
 	n := len(c.Promos)
 	for i := 0; i < n; i++ {
 		texts = append(texts, strings.Replace(dt("DejaVuSans-Bold.ttf", fmt.Sprintf("promo%d.txt", i), px(23), "white", slide, "h-"+is(262),
-			fmt.Sprintf(":box=1:boxcolor=0xFF2E93@0.92:boxborderw=%d:alpha='%s':enable='gte(mod(t,%d),%d)*lt(mod(t,%d),%d)'", px(14), fade, P*n, P*i, P*n, P*(i+1))),
+			fmt.Sprintf(":box=1:boxcolor=0x0B1A3A@0.90:boxborderw=%d:alpha='%s':enable='gte(mod(t,%d),%d)*lt(mod(t,%d),%d)'", px(14), fade, P*n, P*i, P*n, P*(i+1))),
 			":reload=1", "", 1))
 	}
 	g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
