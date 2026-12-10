@@ -9,7 +9,7 @@ import (
 
 const (
 	appName       = "GypsiVibeRadio"
-	appVersion    = "1.2.0"
+	appVersion    = "1.3.0"
 	listenAddr    = "127.0.0.1:47811"
 	defaultRTMP   = "rtmp://a.rtmp.youtube.com/live2"
 	defaultName   = "GYPSI VIBE RADIO"
