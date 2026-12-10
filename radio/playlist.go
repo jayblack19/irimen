@@ -60,6 +60,35 @@ type Playlist struct {
 	total       int
 	styles      bool
 	blockSize   int
+	intros      map[string][]string // style key -> intro jingles (subfolder introDirName)
+	lastStyle   string
+	pending     *Track // song held back while its style intro plays
+}
+
+// introDirName is the subfolder of the jingle folder with style-block intros
+// ("Teď si pustíme sérii čardášů…"). A file belongs to a style when its name
+// starts with the style folder's name (or its number, e.g. "2 - …" or "2 Čardáš…").
+// These files are never used as random jingles.
+const introDirName = "uvody stylu"
+
+func isIntro(jingleDir, f string) bool {
+	rel, err := filepath.Rel(jingleDir, f)
+	if err != nil {
+		return false
+	}
+	first := strings.Split(filepath.ToSlash(rel), "/")[0]
+	return strings.EqualFold(strings.TrimSpace(first), introDirName) && strings.Contains(filepath.ToSlash(rel), "/")
+}
+
+var styleNumOnly = regexp.MustCompile(`^\s*(\d{1,3})`)
+
+// introKey normalizes a style folder name or intro file name to its leading number,
+// or to its lowercase label when it has none.
+func introKey(s string) string {
+	if m := styleNumOnly.FindStringSubmatch(s); m != nil {
+		return strings.TrimLeft(m[1], "0")
+	}
+	return strings.ToLower(styleLabel(s))
 }
 
 func newPlaylist(c Config) *Playlist {
@@ -75,7 +104,15 @@ func newPlaylist(c Config) *Playlist {
 func (p *Playlist) refill() {
 	files := scanFiles(p.musicDir, audioExt)
 	p.total = len(files)
-	p.jingles = scanFiles(p.jingleDir, audioExt)
+	p.jingles, p.intros = nil, map[string][]string{}
+	for _, j := range scanFiles(p.jingleDir, audioExt) {
+		if isIntro(p.jingleDir, j) {
+			k := introKey(strings.TrimSuffix(filepath.Base(j), filepath.Ext(j)))
+			p.intros[k] = append(p.intros[k], j)
+		} else {
+			p.jingles = append(p.jingles, j)
+		}
+	}
 	if len(files) == 0 {
 		return
 	}
@@ -158,6 +195,10 @@ func (p *Playlist) Count() int {
 func (p *Playlist) Next() *Track {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if t := p.pending; t != nil {
+		p.pending = nil
+		return t
+	}
 	if p.jingleEvery > 0 && p.sinceJingle >= p.jingleEvery && len(p.jingles) > 0 {
 		p.sinceJingle = 0
 		j := p.jingles[p.rnd.Intn(len(p.jingles))]
@@ -175,7 +216,17 @@ func (p *Playlist) Next() *Track {
 			}
 			p.last = f
 			p.sinceJingle++
-			return &Track{Path: f, Title: p.title(f), Style: styleLabel(styleOf(p.musicDir, f)), Dur: p.durs[f]}
+			st := styleOf(p.musicDir, f)
+			t := &Track{Path: f, Title: p.title(f), Style: styleLabel(st), Dur: p.durs[f]}
+			if p.styles && st != p.lastStyle {
+				p.lastStyle = st
+				if in := p.intros[introKey(st)]; st != "" && len(in) > 0 {
+					p.pending = t
+					p.sinceJingle = 1 // the intro counts as this block's jingle; the held song is the first played
+					return &Track{Path: in[p.rnd.Intn(len(in))], Jingle: true}
+				}
+			}
+			return t
 		}
 	}
 	return nil
