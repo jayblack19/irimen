@@ -60,6 +60,8 @@ type Engine struct {
 
 	posBytes atomic.Int64 // audio sent of the current song
 	curDurMs atomic.Int64 // length of the current song
+
+	countdownTo atomic.Int64 // unix ns of the moment a running countdown counts to (0 = none)
 }
 
 func newEngine(st *store) *Engine {
@@ -453,6 +455,19 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 	start := time.Now()
 	var written int64
 	go e.overlayLoop(sctx, c, start)
+
+	// exact-time jingles (special programs): loaded a minute ahead, then they
+	// start at the exact second, cutting whatever plays
+	var (
+		ex       *timedJingle
+		exBuf    []byte
+		exPos    int
+		exOn     bool
+		exLoad   = make(chan []byte, 1)
+		exAsked  bool
+		exDone   time.Time
+		exPolled time.Time
+	)
 	silence := make([]byte, chunkBytes)
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
@@ -489,9 +504,57 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 				return fail(errors.New("kodér 45 s neodpovídá"))
 			}
 		case <-tick.C:
+			if !exOn && time.Since(exPolled) > time.Second {
+				exPolled = time.Now()
+				if nx := pl.NextExact(maxTime(exDone, time.Now().Add(-2*time.Second))); nx != nil && time.Until(nx.At) < time.Minute {
+					if ex == nil || ex.At != nx.At || ex.Path != nx.Path {
+						ex, exBuf, exAsked = nx, nil, false
+					}
+					if !exAsked {
+						exAsked = true
+						go func(path string) { exLoad <- e.decodeAll(sctx, c, path) }(nx.Path)
+					}
+				}
+			}
+			select {
+			case b := <-exLoad:
+				if ex != nil && len(b) > 0 {
+					exBuf = b
+				}
+			default:
+			}
 			due := int64((time.Since(start) + audioLead).Seconds() * bytesPerS)
 			for written < due {
 				var data []byte
+				playAt := start.Add(time.Duration(float64(written) / bytesPerS * float64(time.Second)))
+				if !exOn && ex != nil && exBuf != nil && !playAt.Before(ex.At) {
+					exOn, exPos = true, 0
+					e.gen.Add(1) // drop the song that was playing
+					e.posBytes.Store(0)
+					e.curDurMs.Store(int64(len(exBuf)) * 1000 / bytesPerS)
+					if isCountdown(ex.Path) {
+						e.countdownTo.Store(ex.At.Truncate(time.Minute).Add(time.Minute).UnixNano())
+					}
+					e.logf("Přesný čas %s: %s", ex.At.In(pragueLoc).Format("15:04:05"), filepath.Base(ex.Path))
+				}
+				if exOn {
+					end := exPos + chunkBytes
+					if end > len(exBuf) {
+						end = len(exBuf)
+					}
+					data = exBuf[exPos:end]
+					exPos = end
+					if exPos >= len(exBuf) {
+						exOn, exDone, ex, exBuf = false, ex.At, nil, nil
+						e.countdownTo.Store(0)
+					}
+					if _, err := stdin.Write(data); err != nil {
+						return fail(fmt.Errorf("zápis do kodéru: %v", err))
+					}
+					written += int64(len(data))
+					e.posBytes.Add(int64(len(data)))
+					continue
+				}
 				select {
 				case ch := <-chunks:
 					if ch.gen != e.gen.Load() {
@@ -524,12 +587,31 @@ func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
 	rd := runDir()
 	t := time.NewTicker(250 * time.Millisecond)
 	defer t.Stop()
-	lastClock, lastBar, lastTime := "", "", ""
+	lastClock, lastBar, lastTime, lastCount := "", "", "", ""
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+		if to := e.countdownTo.Load(); to != 0 {
+			target := time.Unix(0, to)
+			left := time.Until(target)
+			np, label := "", "ODPOČET DO PŮLNOCI"
+			if left > 0 {
+				np = fmt.Sprintf("%d", int(left.Seconds()+0.999))
+			} else {
+				np = "BACHTALO NEVO BERŠ!"
+				label = fmt.Sprintf("ŠŤASTNÝ NOVÝ ROK %d", target.In(pragueLoc).Year())
+			}
+			if np != lastCount {
+				updateText(filepath.Join(rd, "np.txt"), np)
+				updateText(filepath.Join(rd, "label.txt"), label)
+				updateText(filepath.Join(rd, "next.txt"), " ")
+				lastCount = np
+			}
+		} else {
+			lastCount = ""
 		}
 		if ck := time.Now().Format("15:04"); ck != lastClock {
 			updateText(filepath.Join(rd, "clock.txt"), ck)
@@ -606,4 +688,28 @@ func (e *Engine) Snapshot() State {
 	s.Logs = append([]string{}, l...)
 	s.Dests = e.rel.snapshot()
 	return s
+}
+
+func maxTime(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// decodeAll decodes a whole (short) file to PCM in memory.
+func (e *Engine) decodeAll(ctx context.Context, c Config, path string) []byte {
+	args := []string{"-hide_banner", "-nostdin", "-v", "error", "-i", path, "-vn", "-sn"}
+	if c.Normalize {
+		args = append(args, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11")
+	}
+	args = append(args, "-ac", "2", "-ar", fmt.Sprint(sampleRate), "-f", "s16le", "pipe:1")
+	cmd := exec.CommandContext(ctx, ffmpegPath(), args...)
+	hideWindow(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		e.logf("Nejde načíst %s: %v", filepath.Base(path), err)
+		return nil
+	}
+	return out[:len(out)-len(out)%4]
 }

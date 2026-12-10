@@ -40,6 +40,17 @@ Otevře se ovládací panel v prohlížeči (adresa `http://127.0.0.1:47811`, b�
   a růžový pruh s výzvami (odběr, členství, seriál, TikTok…). Výzvy se upravují v aplikaci
   v části „Výzvy na obrazovce“, každá na samostatném řádku.
 - Volitelně: vlastní obrázky nebo video na pozadí, jingly („Posloucháte Gypsi Vibe Radio“) po každých N písních.
+
+### Speciální složky v jinglech
+- **uvody stylu** – úvod bloku; název souboru začíná číslem stylu („2 - Cardas.mp3“).
+- **cele hodiny** – hlášení času; název začíná hodinou 0–23, hraje po první celé hodině.
+- **specialni program** – mimořádné vysílání (např. Silvestr). Každá podsložka se jmenuje
+  „RRRR-MM-DD HHMM-HHMM název“ (např. „2026-12-31 2000-0030 Silvestr“). Uvnitř:
+  - styles.txt – čísla stylů, které v programu hrají (jedno na řádek, např. 2),
+  - „HHMM …mp3“ – hláška ve zvolený čas (při další změně písně),
+  - „PRESNE HHMMSS …mp3“ – pustí se přesně na sekundu a utne písničku
+    (je-li v názvu „odpocet“, na obrazovce běží odpočet do celé minuty),
+  - ostatní mp3 – jingly programu místo běžných.
 - Volitelně: po zapnutí počítače začne vysílat sama (zaškrtni „Spouštět s Windows“ při instalaci
   a v aplikaci „Po zapnutí počítače začít vysílat samo“).
 - Seznam odehraných písní: `%APPDATA%\GypsiVibeRadio\historie.txt`, záznam: `radio.log`.

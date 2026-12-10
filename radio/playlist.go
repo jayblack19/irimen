@@ -67,6 +67,10 @@ type Playlist struct {
 	hours       map[int][]string // hour 0-23 -> time-announcement jingles (subfolder hoursDirName)
 	lastHour    int
 	now         func() time.Time
+	programs    []*Program
+	progLoaded  time.Time
+	progQueue   []string
+	playedTimed map[string]bool
 }
 
 // hoursDirName is the subfolder of the jingle folder with time announcements
@@ -115,7 +119,7 @@ func newPlaylist(c Config) *Playlist {
 		shuffle: c.Shuffle, titles: map[string]string{}, durs: map[string]float64{},
 		styles: c.StyleBlocks, blockSize: c.BlockSize,
 		rnd:      rand.New(rand.NewSource(time.Now().UnixNano())),
-		lastHour: -1, now: time.Now,
+		lastHour: -1, now: time.Now, playedTimed: map[string]bool{},
 	}
 }
 
@@ -125,7 +129,9 @@ func (p *Playlist) refill() {
 	p.total = len(files)
 	p.jingles, p.intros, p.hours = nil, map[string][]string{}, map[int][]string{}
 	for _, j := range scanFiles(p.jingleDir, audioExt) {
-		if inSubdir(p.jingleDir, j, hoursDirName) {
+		if inSubdir(p.jingleDir, j, specialDirName) {
+			continue // special programs are handled separately
+		} else if inSubdir(p.jingleDir, j, hoursDirName) {
 			if m := styleNumOnly.FindStringSubmatch(filepath.Base(j)); m != nil {
 				var h int
 				fmt.Sscan(m[1], &h)
@@ -226,6 +232,11 @@ func (p *Playlist) Next() *Track {
 		p.pending = nil
 		return t
 	}
+	if pr := p.activeProgram(); pr != nil {
+		if t := p.nextInProgram(pr); t != nil {
+			return t
+		}
+	}
 	if h := p.now().In(pragueLoc).Hour(); h != p.lastHour {
 		first := p.lastHour < 0
 		p.lastHour = h
@@ -270,6 +281,12 @@ func (p *Playlist) Next() *Track {
 func (p *Playlist) PeekTitle() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if pr := p.activeProgram(); pr != nil {
+		if len(p.progQueue) > 0 {
+			return p.title(p.progQueue[0])
+		}
+		return ""
+	}
 	if len(p.queue) == 0 {
 		p.refill()
 	}
@@ -328,4 +345,96 @@ func probeInfo(path string) (string, float64) {
 	}
 	_ = artist // artist tag from Suno is the account name, so show the title only
 	return title, dur
+}
+
+// activeProgram returns the special program running now (programs are re-read
+// at most once a minute, so a program prepared while the radio runs is picked up).
+func (p *Playlist) activeProgram() *Program {
+	now := p.now()
+	if p.progLoaded.IsZero() || now.Sub(p.progLoaded) > time.Minute || now.Before(p.progLoaded) {
+		p.programs = loadPrograms(p.jingleDir)
+		p.progLoaded = now
+	}
+	for _, pr := range p.programs {
+		if pr.active(now) {
+			return pr
+		}
+	}
+	p.progQueue = nil
+	return nil
+}
+
+func (p *Playlist) nextInProgram(pr *Program) *Track {
+	now := p.now()
+	p.lastHour = now.In(pragueLoc).Hour() // no hour announcements during the program
+	// a timed announcement that is due (only the latest one if several were missed)
+	var due *timedJingle
+	for i := range pr.Timed {
+		tj := &pr.Timed[i]
+		key := tj.Path + "@" + tj.At.String()
+		if tj.At.After(now) || p.playedTimed[key] {
+			continue
+		}
+		p.playedTimed[key] = true
+		due = tj
+	}
+	if due != nil {
+		p.sinceJingle = 0
+		return &Track{Path: due.Path, Jingle: true}
+	}
+	if p.jingleEvery > 0 && p.sinceJingle >= p.jingleEvery {
+		js := pr.Jingles
+		if len(js) == 0 {
+			js = p.jingles
+		}
+		if len(js) > 0 {
+			p.sinceJingle = 0
+			return &Track{Path: js[p.rnd.Intn(len(js))], Jingle: true}
+		}
+	}
+	for tries := 0; tries < 2; tries++ {
+		if len(p.progQueue) == 0 {
+			var q []string
+			for _, f := range scanFiles(p.musicDir, audioExt) {
+				if pr.allows(styleOf(p.musicDir, f)) {
+					q = append(q, f)
+				}
+			}
+			p.rnd.Shuffle(len(q), func(i, j int) { q[i], q[j] = q[j], q[i] })
+			if len(q) > 1 && q[0] == p.last {
+				q[0], q[len(q)-1] = q[len(q)-1], q[0]
+			}
+			p.progQueue = q
+		}
+		for len(p.progQueue) > 0 {
+			f := p.progQueue[0]
+			p.progQueue = p.progQueue[1:]
+			if _, err := os.Stat(f); err != nil {
+				continue
+			}
+			p.last = f
+			p.sinceJingle++
+			st := styleOf(p.musicDir, f)
+			p.lastStyle = "" // after the program the next block starts with its intro
+			return &Track{Path: f, Title: p.title(f), Style: styleLabel(st), Dur: p.durs[f]}
+		}
+	}
+	return nil // no songs for this program: fall back to the normal order
+}
+
+// NextExact returns the earliest exact-time jingle after t, if any.
+func (p *Playlist) NextExact(t time.Time) *timedJingle {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.activeProgram() // keeps the program list fresh
+	var best *timedJingle
+	for _, pr := range p.programs {
+		for i := range pr.Exact {
+			ex := pr.Exact[i]
+			if ex.At.After(t) && (best == nil || ex.At.Before(best.At)) {
+				best = &ex
+			}
+		}
+	}
+	return best
 }
