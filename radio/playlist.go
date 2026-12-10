@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 )
 
 var audioExt = map[string]bool{".mp3": true, ".wav": true, ".m4a": true, ".flac": true, ".ogg": true, ".aac": true, ".opus": true, ".wma": true}
@@ -62,7 +63,31 @@ type Playlist struct {
 	blockSize   int
 	intros      map[string][]string // style key -> intro jingles (subfolder introDirName)
 	lastStyle   string
-	pending     *Track // song held back while its style intro plays
+	pending     *Track           // song held back while its style intro plays
+	hours       map[int][]string // hour 0-23 -> time-announcement jingles (subfolder hoursDirName)
+	lastHour    int
+	now         func() time.Time
+}
+
+// hoursDirName is the subfolder of the jingle folder with time announcements
+// ("Je dvanáct hodin a vítáme vás…"). A file's name starts with its hour (0–23);
+// it plays at the first song change after that full hour (Prague time).
+const hoursDirName = "cele hodiny"
+
+var pragueLoc = func() *time.Location {
+	if l, err := time.LoadLocation("Europe/Prague"); err == nil {
+		return l
+	}
+	return time.Local
+}()
+
+func inSubdir(jingleDir, f, name string) bool {
+	rel, err := filepath.Rel(jingleDir, f)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	return len(parts) > 1 && strings.EqualFold(strings.TrimSpace(parts[0]), name)
 }
 
 // introDirName is the subfolder of the jingle folder with style-block intros
@@ -71,14 +96,7 @@ type Playlist struct {
 // These files are never used as random jingles.
 const introDirName = "uvody stylu"
 
-func isIntro(jingleDir, f string) bool {
-	rel, err := filepath.Rel(jingleDir, f)
-	if err != nil {
-		return false
-	}
-	first := strings.Split(filepath.ToSlash(rel), "/")[0]
-	return strings.EqualFold(strings.TrimSpace(first), introDirName) && strings.Contains(filepath.ToSlash(rel), "/")
-}
+func isIntro(jingleDir, f string) bool { return inSubdir(jingleDir, f, introDirName) }
 
 var styleNumOnly = regexp.MustCompile(`^\s*(\d{1,3})`)
 
@@ -96,7 +114,8 @@ func newPlaylist(c Config) *Playlist {
 		musicDir: c.MusicDir, jingleDir: c.JingleDir, jingleEvery: c.JingleEvery,
 		shuffle: c.Shuffle, titles: map[string]string{}, durs: map[string]float64{},
 		styles: c.StyleBlocks, blockSize: c.BlockSize,
-		rnd: rand.New(rand.NewSource(time.Now().UnixNano())),
+		rnd:      rand.New(rand.NewSource(time.Now().UnixNano())),
+		lastHour: -1, now: time.Now,
 	}
 }
 
@@ -104,9 +123,17 @@ func newPlaylist(c Config) *Playlist {
 func (p *Playlist) refill() {
 	files := scanFiles(p.musicDir, audioExt)
 	p.total = len(files)
-	p.jingles, p.intros = nil, map[string][]string{}
+	p.jingles, p.intros, p.hours = nil, map[string][]string{}, map[int][]string{}
 	for _, j := range scanFiles(p.jingleDir, audioExt) {
-		if isIntro(p.jingleDir, j) {
+		if inSubdir(p.jingleDir, j, hoursDirName) {
+			if m := styleNumOnly.FindStringSubmatch(filepath.Base(j)); m != nil {
+				var h int
+				fmt.Sscan(m[1], &h)
+				if h >= 0 && h < 24 {
+					p.hours[h] = append(p.hours[h], j)
+				}
+			}
+		} else if isIntro(p.jingleDir, j) {
 			k := introKey(strings.TrimSuffix(filepath.Base(j), filepath.Ext(j)))
 			p.intros[k] = append(p.intros[k], j)
 		} else {
@@ -198,6 +225,14 @@ func (p *Playlist) Next() *Track {
 	if t := p.pending; t != nil {
 		p.pending = nil
 		return t
+	}
+	if h := p.now().In(pragueLoc).Hour(); h != p.lastHour {
+		first := p.lastHour < 0
+		p.lastHour = h
+		if hs := p.hours[h]; !first && len(hs) > 0 {
+			p.sinceJingle = 0
+			return &Track{Path: hs[p.rnd.Intn(len(hs))], Jingle: true}
+		}
 	}
 	if p.jingleEvery > 0 && p.sinceJingle >= p.jingleEvery && len(p.jingles) > 0 {
 		p.sinceJingle = 0
