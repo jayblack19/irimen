@@ -25,7 +25,7 @@ func requestHint(c Config) string {
 	if !c.ChatOverlay {
 		return ""
 	}
-	return "♪ Přej si písničku: napiš do chatu !píseň a název – hrajeme jen vlastní písně Gypsi Vibe"
+	return "♪ Přej si písničku v rádiu: napiš do chatu !píseň a název – hrajeme jen vlastní písně Gypsi Vibe"
 }
 
 var requestWords = []string{"pisen", "pisnicka", "pisnicku", "song", "prani", "hraj"}

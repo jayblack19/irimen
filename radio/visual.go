@@ -280,8 +280,11 @@ func filterGraph(c Config) string {
 		g = append(g,
 			fmt.Sprintf("movie=qr_prani.png,scale=%d:%d:flags=neighbor,format=rgba,pad=%d:%d:%d:%d:color=white[qr]", qr, qr, qr+px(12), qr+px(12), px(6), px(6)),
 			fmt.Sprintf("[bg2][qr]overlay=x=W-w-%d:y=%d:eof_action=repeat:%s[bg3]", px(36), px(276), on))
-		texts = append(texts, fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='PÍSNIČKA NA PŘÁNÍ':fontsize=%d:fontcolor=0x1A1000:x=w-tw-%d:y=%d:box=1:boxcolor=0xFFC83D@0.97:boxborderw=%d:%s",
-			px(17), px(36), px(246), px(6), on))
+		texts = append(texts,
+			fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='SLOŽÍME VÁM VLASTNÍ PÍSEŇ':fontsize=%d:fontcolor=0x1A1000:x=w-tw-%d:y=%d:box=1:boxcolor=0xFFC83D@0.97:boxborderw=%d:%s",
+				px(17), px(36), px(246), px(6), on),
+			fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='na objednávku – i jako dárek':fontsize=%d:fontcolor=white:x=w-tw-%d:y=%d:box=1:boxcolor=0x0B1A3A@0.90:boxborderw=%d:%s",
+				px(15), px(36), px(448), px(5), on))
 		g = append(g, "[bg3]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
 	} else {
 		g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
