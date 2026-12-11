@@ -82,3 +82,12 @@ se projeví hned, YouTube se kvůli tomu nepřeruší.
   vlastním streamu. Kanál Gypsi Vibe přidej v DistroKidu na whitelist (allowlist), ať stream nikdo neblokuje.
 - Živé vysílání delší než 12 hodin YouTube neukládá jako celý záznam, to je normální.
 - Odinstalace: Nabídka Start → Gypsi Vibe Radio → Odinstalovat.
+
+## Chat a Superchaty na obrazovce (od verze 1.5.0)
+
+Rádio samo čte živý chat vysílání a ukazuje v obraze nové komentáře (modrý rámeček vpravo nahoře, 12 s) a Superchaty, Super nálepky a členství (zlatý rámeček, 20 s). Potřebuje **klíč API** pro YouTube Data API v3 (Google Cloud, zdarma). Vkládá se v Nastavení → „Chat a Superchaty na obrazovce“ a ukládá se šifrovaně jen v tomto PC.
+
+- Chat se kontroluje nejvýš jednou za 50 s (denní limit API zdarma je 10 000 jednotek, jedno načtení stojí 5).
+- Živé vysílání se hledá na stránce kanálu (`@GypsiVibe/live`), to limit nespotřebuje.
+- Odkazy, emoji, sprostá slova a vlastní zprávy kanálu se nezobrazují.
+- Trvalý řádek s výzvou k podpoře („★ Podpořte naše rádio…“) se nastavuje tamtéž; prázdný = nezobrazovat.

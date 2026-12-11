@@ -74,10 +74,21 @@ func cacheDir() string {
 var textSlots = map[string]int{
 	"np.txt": 192, "label.txt": 160, "next.txt": 352,
 	"barfg.txt": 128, "time.txt": 32, "clock.txt": 8,
+	"chatn.txt": 128, "chatm.txt": 192, "supn.txt": 128, "supm.txt": 192,
+}
+
+// nulPadded files are padded with NUL bytes instead of spaces: drawtext
+// stops at the first NUL, so the text width (tw) is the real width and an
+// empty file has tw=0, which the filter graph uses to hide the box.
+func nulPadded(name string) bool {
+	return strings.HasPrefix(name, "chat") || strings.HasPrefix(name, "sup")
 }
 
 func padText(name, text string) []byte {
-	if text == "" {
+	pad := byte(' ')
+	if nulPadded(name) {
+		pad = 0
+	} else if text == "" {
 		text = " "
 	}
 	n, ok := textSlots[name]
@@ -92,7 +103,7 @@ func padText(name, text string) []byte {
 	out := make([]byte, n)
 	copy(out, b)
 	for i := len(b); i < n; i++ {
-		out[i] = ' '
+		out[i] = pad
 	}
 	return out
 }
@@ -159,6 +170,10 @@ func prepareOverlayFiles(c Config) error {
 		nx = strings.TrimSpace(string(b))
 	}
 	writeText(filepath.Join(rd, "next.txt"), nx)
+	for _, f := range []string{"chatn.txt", "chatm.txt", "supn.txt", "supm.txt"} {
+		writeText(filepath.Join(rd, f), "")
+	}
+	writeText(filepath.Join(rd, "support.txt"), clip(c.SupportLine, 70))
 	return nil
 }
 
@@ -207,6 +222,22 @@ func filterGraph(c Config) string {
 		fmt.Sprintf("drawbox=x=%d:y=ih-%d:w=%d:h=%d:color=white@0.30:t=fill", px(40), px(71), px(barLen*12.3), px(4)),
 		dt("DejaVuSans-Bold.ttf", "barfg.txt", px(16), "0xFFC83D", is(38), "h-"+is(70), ""),
 		dt("DejaVuSans-Bold.ttf", "time.txt", px(16), "white", is(40+barLen*12.3+16), "h-"+is(70), ""),
+	}
+	// support line + live chat / Super Chat boxes, right side under the LIVE badge
+	if strings.TrimSpace(c.SupportLine) != "" {
+		texts = append(texts, dt("DejaVuSans-Bold.ttf", "support.txt", px(17), "0xFFC83D", "w-tw-"+is(36), is(86), fmt.Sprintf(":box=1:boxcolor=black@0.55:boxborderw=%d", px(6))))
+	}
+	if c.ChatOverlay {
+		hide := func(x string) string { return "'if(lt(tw,2),-4000," + x + ")'" }
+		box := func(col string) string {
+			return fmt.Sprintf(":box=1:boxcolor=%s:boxborderw=%d", col, px(9))
+		}
+		texts = append(texts,
+			dt("DejaVuSans-Bold.ttf", "chatn.txt", px(18), "0xFFC83D", hide("w-tw-"+is(36)), is(122), box("0x0B1A3A@0.90")),
+			dt("DejaVuSans-Bold.ttf", "chatm.txt", px(22), "white", hide("w-tw-"+is(36)), is(156), box("0x0B1A3A@0.90")),
+			dt("DejaVuSans-Bold.ttf", "supn.txt", px(20), "0x1A1000", hide("w-tw-"+is(36)), is(122), box("0xFFC83D@0.97")+":shadowx=0:shadowy=0"),
+			dt("DejaVuSans-Bold.ttf", "supm.txt", px(22), "0x1A1000", hide("w-tw-"+is(36)), is(158), box("0xFFE9A8@0.97")+":shadowx=0:shadowy=0"),
+		)
 	}
 	// call to action: one static file per promo, each shown in its turn
 	n := len(c.Promos)
@@ -390,6 +421,10 @@ func renderPreview(c Config, outPng string) error {
 	if err := prepareOverlayFiles(c); err != nil {
 		return err
 	}
+	return renderPreviewNoPrep(c, outPng)
+}
+
+func renderPreviewNoPrep(c Config, outPng string) error {
 	bg := c.BgVideo
 	var bgArgs []string
 	if bg != "" {

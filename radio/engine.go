@@ -35,7 +35,8 @@ type HistoryItem struct {
 }
 
 type Engine struct {
-	st *store
+	st   *store
+	chat *chatWatcher
 
 	mu          sync.Mutex
 	state       string // stopped | preparing | live | reconnecting | test
@@ -455,6 +456,9 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 	start := time.Now()
 	var written int64
 	go e.overlayLoop(sctx, c, start)
+	if c.ChatOverlay && e.chat != nil {
+		go e.chat.display(sctx)
+	}
 
 	// exact-time jingles (special programs): loaded a minute ahead, then they
 	// start at the exact second, cutting whatever plays
@@ -663,6 +667,8 @@ type State struct {
 	History    []HistoryItem `json:"history"`
 	Logs       []string      `json:"logs"`
 	Dests      []DestState   `json:"dests"`
+	Chat       string        `json:"chat"`
+	ChatShown  int           `json:"chatShown"`
 }
 
 func (e *Engine) Snapshot() State {
@@ -687,6 +693,9 @@ func (e *Engine) Snapshot() State {
 	}
 	s.Logs = append([]string{}, l...)
 	s.Dests = e.rel.snapshot()
+	if e.chat != nil {
+		s.Chat, s.ChatShown = e.chat.snapshot()
+	}
 	return s
 }
 
@@ -712,4 +721,11 @@ func (e *Engine) decodeAll(ctx context.Context, c Config, path string) []byte {
 		return nil
 	}
 	return out[:len(out)-len(out)%4]
+}
+
+// isLive reports whether a live (not test) broadcast is running.
+func (e *Engine) isLive() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.mode == "live" && e.cancel != nil
 }

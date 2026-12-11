@@ -144,6 +144,17 @@
     </details>
 
     <details>
+      <summary>Chat a Superchaty na obrazovce</summary>
+      <div class="checks"><label><input type="checkbox" id="chatOverlay"> Zobrazovat ve vysílání nové komentáře z chatu, Superchaty, Super nálepky a členství</label></div>
+      <label>Klíč API (YouTube Data API v3 z Google Cloud)</label>
+      <div class="row"><input type="password" id="apiKey" placeholder="vlož klíč API (AIza…)" autocomplete="off"><button id="bClearApi">Smazat klíč API</button></div>
+      <div class="small" id="apiInfo"></div>
+      <label>Kanál (pro nalezení živého vysílání)</label><input type="text" id="chatChannel" placeholder="@GypsiVibe">
+      <label>Trvalý řádek s výzvou k podpoře (prázdné = nezobrazovat)</label><input type="text" id="supportLine">
+      <div class="small">Chat se kontroluje nejvýš jednou za 50 s (denní limit API zdarma). Odkazy, emoji a sprostá slova se nezobrazí.</div>
+    </details>
+
+    <details>
       <summary>Pozadí a jingly</summary>
       <label>Vlastní složka s obrázky na pozadí (nepovinné)</label>
       <div class="row"><input type="text" id="imagesDir" placeholder="prázdné = obrázky z klipu Lokes lokes"><button data-pick="images" data-target="imagesDir">Vybrat…</button></div>
@@ -176,8 +187,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize","promoSeconds"];
-const checks = ["shuffle","normalize","autoStart","styleBlocks"];
+const fields = ["musicDir","stationName","tagline","quality","slideSeconds","imagesDir","bgVideo","jingleDir","jingleEvery","rtmpUrl","blockSize","promoSeconds","chatChannel","supportLine"];
+const checks = ["shuffle","normalize","autoStart","styleBlocks","chatOverlay"];
 const destHelp = [
   "Facebook stránka: Meta Business Suite → Živé video (Live Producer) → Streamovací software → zapni <b>Trvalý klíč streamu</b>, zkopíruj Klíč streamu. Facebook ukončí živé video po 8 h, proto se samo restartuje každých 7,9 h.",
   "Instagram: na instagram.com → Vytvořit → Živé vysílání. Klíč se mění při každém vysílání a ve Live Produceru se musí kliknout „Spustit živé vysílání“. Není to na 24/7.",
@@ -228,6 +239,7 @@ function fillConfig(c) {
   $("ver").textContent = "verze " + c.version;
   buildDests(c);
   $("keyInfo").innerHTML = c.hasKey ? '<span class="ok">✔ Klíč je uložený.</span> Nový vlož jen když ho chceš změnit.' : '<span class="bad">Klíč zatím není uložený.</span>';
+  $("apiInfo").innerHTML = c.hasApiKey ? '<span class="ok">✔ Klíč API je uložený.</span>' : '<span class="bad">Klíč API není uložený, chat se nezobrazuje.</span>';
   updateCounts(c);
   dirty = false;
 }
@@ -245,6 +257,7 @@ function collect() {
   c.promos = $("promos").value.split("\n").map(s => s.trim()).filter(Boolean);
   checks.forEach(f => c[f] = $(f).checked);
   c.streamKey = $("streamKey").value.trim();
+  c.apiKey = $("apiKey").value.trim();
   c.dests = []; c.destKeys = [];
   for (let i = 0; i < destCount; i++) {
     c.dests.push({ name: $("dName" + i).value.trim(), url: $("dUrl" + i).value.trim(), enabled: $("dEn" + i).checked, restartHours: parseFloat($("dRh" + i).value) || 0 });
@@ -254,7 +267,7 @@ function collect() {
 }
 async function save(quiet) {
   const c = await api("/api/config", collect());
-  $("streamKey").value = "";
+  $("streamKey").value = ""; $("apiKey").value = "";
   for (let i = 0; i < destCount; i++) $("dKey" + i).value = "";
   fillConfig(c);
   if (!quiet) toast("Nastavení uloženo.", true);
@@ -296,6 +309,7 @@ document.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => {
   catch (e) { toast(e.message); }
 });
 $("bSave").onclick = () => save().catch(e => toast(e.message));
+$("bClearApi").onclick = async () => { const c = collect(); c.clearApiKey = true; c.apiKey = ""; fillConfig(await api("/api/config", c)); toast("Klíč API smazán.", true); };
 $("bShowKey").onclick = () => { const k = $("streamKey"); k.type = k.type === "password" ? "text" : "password"; };
 $("bLive").onclick = async () => {
   try { if (dirty || $("streamKey").value) await save(true); await api("/api/start?mode=live", {}); toast("Startuji vysílání. Za chvíli ho uvidíš v YouTube Studiu.", true); }

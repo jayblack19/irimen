@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
 const (
 	appName       = "GypsiVibeRadio"
-	appVersion    = "1.4.0"
+	appVersion    = "1.5.0"
 	listenAddr    = "127.0.0.1:47811"
 	defaultRTMP   = "rtmp://a.rtmp.youtube.com/live2"
 	defaultName   = "GYPSI VIBE RADIO"
@@ -39,6 +40,11 @@ type Config struct {
 	RTMPURL      string   `json:"rtmpUrl"`
 	StreamKeyEnc string   `json:"streamKeyEnc,omitempty"`
 	Dests        []Dest   `json:"dests"`
+	// live chat on screen (YouTube Data API key, DPAPI-encrypted)
+	ChatOverlay bool   `json:"chatOverlay"`
+	ChatChannel string `json:"chatChannel"`
+	APIKeyEnc   string `json:"apiKeyEnc,omitempty"`
+	SupportLine string `json:"supportLine"`
 }
 
 func defaultConfig() Config {
@@ -56,6 +62,9 @@ func defaultConfig() Config {
 		Promos:       defaultPromos,
 		PromoSeconds: 20,
 		Dests:        defaultDests(),
+		ChatOverlay:  true,
+		ChatChannel:  "@GypsiVibe",
+		SupportLine:  defaultSupport,
 	}
 }
 
@@ -89,6 +98,9 @@ func (c *Config) fix() {
 		c.RTMPURL = d.RTMPURL
 	}
 	c.Dests = fixDests(c.Dests)
+	if strings.TrimSpace(c.ChatChannel) == "" {
+		c.ChatChannel = d.ChatChannel
+	}
 }
 
 func (c Config) size() (int, int) {
@@ -167,6 +179,20 @@ func (s *store) streamKey() string {
 		return ""
 	}
 	k, err := unprotect(c.StreamKeyEnc)
+	if err != nil {
+		return ""
+	}
+	return k
+}
+
+const defaultSupport = "★ Podpořte naše rádio: Superchat • Super nálepky • Členství"
+
+func (s *store) apiKey() string {
+	c := s.get()
+	if c.APIKeyEnc == "" {
+		return ""
+	}
+	k, err := unprotect(c.APIKeyEnc)
 	if err != nil {
 		return ""
 	}

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"flag"
@@ -46,6 +47,8 @@ func main() {
 	st := loadStore()
 	s := &server{st: st, eng: newEngine(st), quit: make(chan struct{})}
 	s.eng.logf("Gypsi Vibe Radio %s spuštěno.", appVersion)
+	s.eng.chat = &chatWatcher{}
+	go s.eng.chat.run(context.Background(), st, s.eng.isLive, s.eng.logf)
 
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
@@ -126,6 +129,7 @@ func (s *server) post(f func()) http.HandlerFunc {
 type publicConfig struct {
 	Config
 	HasKey     bool   `json:"hasKey"`
+	HasAPIKey  bool   `json:"hasApiKey"`
 	DestHasKey []bool `json:"destHasKey"`
 	Version    string `json:"version"`
 	MusicCount int    `json:"musicCount"`
@@ -137,6 +141,8 @@ func (s *server) public() publicConfig {
 	c := s.st.get()
 	hasKey := c.StreamKeyEnc != ""
 	c.StreamKeyEnc = ""
+	hasAPI := c.APIKeyEnc != ""
+	c.APIKeyEnc = ""
 	ds := make([]Dest, len(c.Dests))
 	dk := make([]bool, len(c.Dests))
 	for i, d := range c.Dests {
@@ -145,7 +151,7 @@ func (s *server) public() publicConfig {
 		ds[i] = d
 	}
 	c.Dests = ds
-	return publicConfig{Config: c, HasKey: hasKey, DestHasKey: dk, Version: appVersion,
+	return publicConfig{Config: c, HasKey: hasKey, HasAPIKey: hasAPI, DestHasKey: dk, Version: appVersion,
 		MusicCount: len(scanFiles(c.MusicDir, audioExt)), ImageCount: len(backgroundImages(c)), DataDir: dataDir()}
 }
 
@@ -164,6 +170,8 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) {
 		ClearKey  bool     `json:"clearKey"`
 		DestKeys  []string `json:"destKeys"`
 		DestClear []bool   `json:"destClear"`
+		APIKey    string   `json:"apiKey"`
+		ClearAPI  bool     `json:"clearApiKey"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		fail(w, "Špatná data: "+err.Error())
@@ -186,6 +194,22 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.StreamKeyEnc = enc
+	}
+	c.APIKeyEnc = old.APIKeyEnc
+	if in.ClearAPI {
+		c.APIKeyEnc = ""
+	}
+	if k := strings.TrimSpace(in.APIKey); k != "" {
+		if strings.ContainsAny(k, " /\\") || len(k) < 30 {
+			fail(w, "Tohle nevypadá jako klíč API (začíná obvykle AIza…).")
+			return
+		}
+		enc, err := protect(k)
+		if err != nil {
+			fail(w, "Klíč API se nepodařilo bezpečně uložit: "+err.Error())
+			return
+		}
+		c.APIKeyEnc = enc
 	}
 	c.Dests = fixDests(c.Dests)
 	for i := range c.Dests {
