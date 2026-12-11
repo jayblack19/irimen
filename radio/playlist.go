@@ -71,7 +71,17 @@ type Playlist struct {
 	progLoaded  time.Time
 	progQueue   []string
 	playedTimed map[string]bool
+	// live chat features
+	requests    []*Track // songs wished in the chat, played next
+	extra       []string // jingles to play after the current song (thanks for a Super Chat)
+	thanks      []string // subfolder thanksDirName
+	forceStyle  string   // style folder chosen by a chat vote for the next block
+	blockEnding bool     // the song now playing is the last of its block
 }
+
+// thanksDirName holds spoken thanks ("Děkujeme za Superchat!"), played after
+// the current song when a Super Chat, Super Sticker or membership arrives.
+const thanksDirName = "podekovani"
 
 // hoursDirName is the subfolder of the jingle folder with time announcements
 // ("Je dvanáct hodin a vítáme vás…"). A file's name starts with its hour (0–23);
@@ -127,10 +137,12 @@ func newPlaylist(c Config) *Playlist {
 func (p *Playlist) refill() {
 	files := scanFiles(p.musicDir, audioExt)
 	p.total = len(files)
-	p.jingles, p.intros, p.hours = nil, map[string][]string{}, map[int][]string{}
+	p.jingles, p.intros, p.hours, p.thanks = nil, map[string][]string{}, map[int][]string{}, nil
 	for _, j := range scanFiles(p.jingleDir, audioExt) {
 		if inSubdir(p.jingleDir, j, specialDirName) {
 			continue // special programs are handled separately
+		} else if inSubdir(p.jingleDir, j, thanksDirName) {
+			p.thanks = append(p.thanks, j)
 		} else if inSubdir(p.jingleDir, j, hoursDirName) {
 			if m := styleNumOnly.FindStringSubmatch(filepath.Base(j)); m != nil {
 				var h int
@@ -232,6 +244,19 @@ func (p *Playlist) Next() *Track {
 		p.pending = nil
 		return t
 	}
+	if len(p.extra) > 0 {
+		j := p.extra[0]
+		p.extra = p.extra[1:]
+		return &Track{Path: j, Jingle: true}
+	}
+	if len(p.requests) > 0 {
+		t := p.requests[0]
+		p.requests = p.requests[1:]
+		if _, err := os.Stat(t.Path); err == nil {
+			p.last = t.Path
+			return t
+		}
+	}
 	if pr := p.activeProgram(); pr != nil {
 		if t := p.nextInProgram(pr); t != nil {
 			return t
@@ -255,6 +280,10 @@ func (p *Playlist) Next() *Track {
 			p.refill()
 		}
 		for len(p.queue) > 0 {
+			if p.styles && p.forceStyle != "" && styleOf(p.musicDir, p.queue[0]) != p.lastStyle {
+				p.pullStyle(p.forceStyle)
+				p.forceStyle = ""
+			}
 			f := p.queue[0]
 			p.queue = p.queue[1:]
 			if _, err := os.Stat(f); err != nil { // removed meanwhile
@@ -263,6 +292,7 @@ func (p *Playlist) Next() *Track {
 			p.last = f
 			p.sinceJingle++
 			st := styleOf(p.musicDir, f)
+			p.blockEnding = p.styles && len(p.queue) > 0 && styleOf(p.musicDir, p.queue[0]) != st
 			t := &Track{Path: f, Title: p.title(f), Style: styleLabel(st), Dur: p.durs[f]}
 			if p.styles && st != p.lastStyle {
 				p.lastStyle = st
@@ -281,6 +311,9 @@ func (p *Playlist) Next() *Track {
 func (p *Playlist) PeekTitle() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if len(p.requests) > 0 {
+		return p.requests[0].Title + " (přání z chatu)"
+	}
 	if pr := p.activeProgram(); pr != nil {
 		if len(p.progQueue) > 0 {
 			return p.title(p.progQueue[0])
@@ -437,4 +470,155 @@ func (p *Playlist) NextExact(t time.Time) *timedJingle {
 		}
 	}
 	return best
+}
+
+// pullStyle moves up to blockSize songs of a style to the front of the queue.
+func (p *Playlist) pullStyle(style string) {
+	bs := p.blockSize
+	if bs < 1 {
+		bs = 4
+	}
+	var picked, rest []string
+	for _, f := range p.queue {
+		if len(picked) < bs && styleOf(p.musicDir, f) == style {
+			picked = append(picked, f)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	if len(picked) < bs { // not enough left in this round: take any of that style
+		for _, f := range scanFiles(filepath.Join(p.musicDir, style), audioExt) {
+			if len(picked) >= bs {
+				break
+			}
+			dup := false
+			for _, x := range picked {
+				dup = dup || x == f
+			}
+			if !dup && f != p.last {
+				picked = append(picked, f)
+			}
+		}
+	}
+	p.queue = append(picked, rest...)
+}
+
+// Styles lists the style folders (for chat votes).
+func (p *Playlist) Styles() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	seen := map[string]bool{}
+	var out []string
+	for _, f := range scanFiles(p.musicDir, audioExt) {
+		if st := styleOf(p.musicDir, f); st != "" && !seen[st] {
+			seen[st] = true
+			out = append(out, st)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// VoteInfo reports whether the song now playing ends its block, and the
+// style that is playing (no votes during special programs).
+func (p *Playlist) VoteInfo() (ending bool, current string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.styles || p.activeProgram() != nil {
+		return false, ""
+	}
+	return p.blockEnding, p.lastStyle
+}
+
+// SetForceStyle makes the next block play this style ("" = normal order).
+func (p *Playlist) SetForceStyle(style string) {
+	p.mu.Lock()
+	p.forceStyle = style
+	p.mu.Unlock()
+}
+
+// Thank queues a spoken thanks to play after the current song.
+func (p *Playlist) Thank() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.thanks) == 0 {
+		p.refill()
+	}
+	if len(p.thanks) == 0 || len(p.extra) > 0 {
+		return false
+	}
+	p.extra = append(p.extra, p.thanks[p.rnd.Intn(len(p.thanks))])
+	return true
+}
+
+var reNotWord = regexp.MustCompile(`[^a-z0-9 ]+`)
+
+func normTitle(s string) string {
+	return strings.Join(strings.Fields(reNotWord.ReplaceAllString(fold(s), " ")), " ")
+}
+
+// Request finds a wished song in the library and queues it. It returns the
+// title found, or (when nothing matches) a suggestion of one of our songs.
+// queued=false with a title means it is already waiting or the queue is full.
+func (p *Playlist) Request(query string, front bool) (title string, found, queued bool, suggest string) {
+	files := scanFiles(p.musicDir, audioExt)
+	q := normTitle(query)
+	if q == "" || len(files) == 0 {
+		return "", false, false, ""
+	}
+	qw := strings.Fields(q)
+	best, bestScore := "", 0.0
+	var all []string
+	for _, f := range files {
+		p.mu.Lock()
+		t := p.title(f)
+		p.mu.Unlock()
+		all = append(all, f)
+		n := normTitle(t)
+		score := 0.0
+		switch {
+		case n == q:
+			score = 3
+		case strings.Contains(n, q) && len(q) >= 4:
+			score = 2 + float64(len(q))/float64(len(n)+1)
+		case strings.Contains(q, n) && len(n) >= 4:
+			score = 1.8
+		default:
+			hit := 0
+			for _, w := range qw {
+				if len(w) >= 3 && strings.Contains(" "+n+" ", " "+w) {
+					hit++
+				}
+			}
+			if hit > 0 {
+				score = float64(hit) / float64(len(qw)) * 1.5
+			}
+		}
+		if score > bestScore {
+			best, bestScore = f, score
+		}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if bestScore < 1 {
+		s := all[p.rnd.Intn(len(all))]
+		return "", false, false, p.title(s)
+	}
+	title = p.title(best)
+	for _, r := range p.requests {
+		if r.Path == best {
+			return title, true, false, ""
+		}
+	}
+	if len(p.requests) >= 3 && !front {
+		return title, true, false, ""
+	}
+	st := styleOf(p.musicDir, best)
+	t := &Track{Path: best, Title: title, Style: styleLabel(st), Dur: p.durs[best]}
+	if front {
+		p.requests = append([]*Track{t}, p.requests...)
+	} else {
+		p.requests = append(p.requests, t)
+	}
+	return title, true, true, ""
 }

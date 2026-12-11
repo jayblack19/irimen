@@ -62,6 +62,7 @@ type Engine struct {
 	posBytes atomic.Int64 // audio sent of the current song
 	curDurMs atomic.Int64 // length of the current song
 
+	curPl       atomic.Pointer[Playlist]
 	countdownTo atomic.Int64 // unix ns of the moment a running countdown counts to (0 = none)
 }
 
@@ -189,6 +190,7 @@ func (e *Engine) run(ctx context.Context, c Config, mode, key string) {
 	}
 
 	pl := newPlaylist(c)
+	e.curPl.Store(pl)
 	e.mu.Lock()
 	e.trackCount = pl.Count()
 	e.mu.Unlock()
@@ -457,7 +459,8 @@ func (e *Engine) session(ctx context.Context, c Config, mode, key, bg string, ch
 	var written int64
 	go e.overlayLoop(sctx, c, start)
 	if c.ChatOverlay && e.chat != nil {
-		go e.chat.display(sctx)
+		go e.chat.display(sctx, c)
+		go e.chat.voteLoop(sctx)
 	}
 
 	// exact-time jingles (special programs): loaded a minute ahead, then they
@@ -591,7 +594,8 @@ func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
 	rd := runDir()
 	t := time.NewTicker(250 * time.Millisecond)
 	defer t.Stop()
-	lastClock, lastBar, lastTime, lastCount := "", "", "", ""
+	lastClock, lastBar, lastTime, lastCount, lastPrem := "", "", "", "", ""
+	premFile := filepath.Join(c.JingleDir, "premiery.txt")
 	for {
 		select {
 		case <-ctx.Done():
@@ -616,6 +620,10 @@ func (e *Engine) overlayLoop(ctx context.Context, c Config, start time.Time) {
 			}
 		} else {
 			lastCount = ""
+		}
+		if pr := premiereLine(time.Now(), loadPremieres(premFile)); pr != lastPrem {
+			updateText(filepath.Join(rd, "prem.txt"), pr)
+			lastPrem = pr
 		}
 		if ck := time.Now().Format("15:04"); ck != lastClock {
 			updateText(filepath.Join(rd, "clock.txt"), ck)

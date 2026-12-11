@@ -5,8 +5,8 @@ package main
 // messages, Super Chats, Super Stickers and memberships in the video.
 //
 // Quota: liveChatMessages.list costs 5 units, the free daily quota is
-// 10 000 units, so the chat is polled at most every 50 s (≈ 8 700 units
-// per 24 h). The broadcast is found from the channel's /live page, which
+// 10 000 units, so the chat is polled at most every 55 s (≈ 7 900 units
+// per 24 h, the rest is left for viewer and subscriber counts). The broadcast is found from the channel's /live page, which
 // costs nothing.
 
 import (
@@ -24,12 +24,14 @@ import (
 	"unicode"
 )
 
-const chatPollMin = 50 * time.Second
+const chatPollMin = 55 * time.Second
 
 type chatItem struct {
 	Super bool
 	Head  string // first line (name / thanks)
 	Body  string // second line (message)
+	// Banner is the flashing title above a Super item ("SUPERCHAT" …)
+	Banner string
 }
 
 type chatWatcher struct {
@@ -38,6 +40,11 @@ type chatWatcher struct {
 	queue   []chatItem
 	shown   int
 	videoID string
+
+	pl      func() *Playlist // the playlist now on air (requests, votes)
+	lastReq map[string]time.Time
+	vote    voteState
+	stats   statsState
 }
 
 func (w *chatWatcher) setStatus(s string) {
@@ -96,47 +103,82 @@ func (w *chatWatcher) pop() (chatItem, bool) {
 }
 
 // display shows queued items one after another while the encoder runs.
-func (w *chatWatcher) display(ctx context.Context) {
+// Super items get a flashing entrance (screen flash, gold/white blinking
+// box, pulsing banner and twinkling stars).
+func (w *chatWatcher) display(ctx context.Context, c Config) {
 	rd := runDir()
+	set := func(f, t string) { updateText(filepath.Join(rd, f), t) }
 	clear := func() {
-		for _, f := range []string{"chatn.txt", "chatm.txt", "supn.txt", "supm.txt"} {
-			updateText(filepath.Join(rd, f), "")
+		for _, f := range superFiles {
+			set(f, "")
+		}
+		set("chatn.txt", "")
+		set("chatm.txt", "")
+		set("support.txt", clip(c.SupportLine, 70))
+		set("support2.txt", requestHint(c))
+	}
+	sleep := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(d):
+			return true
 		}
 	}
 	clear()
 	for {
 		it, ok := w.pop()
 		if !ok {
-			select {
-			case <-ctx.Done():
+			if !sleep(time.Second) {
 				return
-			case <-time.After(time.Second):
 			}
 			continue
 		}
 		hold := 12 * time.Second
 		if it.Super {
-			updateText(filepath.Join(rd, "supn.txt"), it.Head)
-			updateText(filepath.Join(rd, "supm.txt"), it.Body)
-			hold = 20 * time.Second
+			set("support.txt", "")
+			set("support2.txt", "")
+			set("supb.txt", "✦ ★ "+it.Banner+" ★ ✦")
+			set("supk.txt", "✦   ✧   ★   ✧   ✦   ✧   ★   ✧   ✦")
+			for i := 0; i < 14; i++ {
+				hot := i%2 == 0
+				h, m, hh, hm := it.Head, it.Body, "", ""
+				if hot {
+					h, m, hh, hm = "", "", it.Head, it.Body
+				}
+				set("supnh.txt", hh)
+				set("supmh.txt", hm)
+				set("supn.txt", h)
+				set("supm.txt", m)
+				if i == 0 || i == 2 {
+					set("supf.txt", " ")
+				} else {
+					set("supf.txt", "")
+				}
+				if !sleep(170 * time.Millisecond) {
+					clear()
+					return
+				}
+			}
+			set("supnh.txt", "")
+			set("supmh.txt", "")
+			set("supn.txt", it.Head)
+			set("supm.txt", it.Body)
+			hold = 18 * time.Second
 		} else {
-			updateText(filepath.Join(rd, "chatn.txt"), it.Head)
-			updateText(filepath.Join(rd, "chatm.txt"), it.Body)
+			set("chatn.txt", it.Head)
+			set("chatm.txt", it.Body)
 		}
-		select {
-		case <-ctx.Done():
-			clear()
-			return
-		case <-time.After(hold):
-		}
+		ok = sleep(hold)
 		clear()
-		select {
-		case <-ctx.Done():
+		if !ok || !sleep(1500*time.Millisecond) {
 			return
-		case <-time.After(1500 * time.Millisecond):
 		}
 	}
 }
+
+// files of the Super Chat animation
+var superFiles = []string{"supn.txt", "supm.txt", "supnh.txt", "supmh.txt", "supb.txt", "supk.txt", "supf.txt"}
 
 var (
 	reCanonical = regexp.MustCompile(`<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([\w-]{11})"`)
@@ -293,8 +335,9 @@ type liveMsg struct {
 		} `json:"membershipGiftingDetails"`
 	} `json:"snippet"`
 	Author struct {
-		Name    string `json:"displayName"`
-		IsOwner bool   `json:"isChatOwner"`
+		ChannelID string `json:"channelId"`
+		Name      string `json:"displayName"`
+		IsOwner   bool   `json:"isChatOwner"`
 	} `json:"authorDetails"`
 }
 
@@ -311,19 +354,19 @@ func toItem(m liveMsg) (chatItem, bool) {
 		if body == "" {
 			body = "Moc děkujeme za podporu!"
 		}
-		return chatItem{true, clip(fmt.Sprintf("★ %s – Superchat %s", name, sn.SuperChatDetails.Amount), 46), clip(body, 52)}, true
+		return chatItem{true, clip(fmt.Sprintf("★ %s – Superchat %s", name, sn.SuperChatDetails.Amount), 46), clip(body, 52), "SUPERCHAT"}, true
 	case "superStickerEvent":
-		return chatItem{true, clip(fmt.Sprintf("★ %s – Super nálepka %s", name, sn.SuperStickerDetails.Amount), 46), "Moc děkujeme za podporu!"}, true
+		return chatItem{true, clip(fmt.Sprintf("★ %s – Super nálepka %s", name, sn.SuperStickerDetails.Amount), 46), "Moc děkujeme za podporu!", "SUPER NÁLEPKA"}, true
 	case "newSponsorEvent":
-		return chatItem{true, clip("★ "+name+" je nový člen kanálu!", 46), "Vítej v rodině Gypsi Vibe!"}, true
+		return chatItem{true, clip("★ "+name+" je nový člen kanálu!", 46), "Vítej v rodině Gypsi Vibe!", "NOVÝ ČLEN"}, true
 	case "memberMilestoneChatEvent":
 		body := cleanChat(sn.MemberMilestone.UserComment)
 		if rude(body) || body == "" {
 			body = "Děkujeme za věrnost!"
 		}
-		return chatItem{true, clip(fmt.Sprintf("★ %s – člen už %d měsíců", name, sn.MemberMilestone.Months), 46), clip(body, 52)}, true
+		return chatItem{true, clip(fmt.Sprintf("★ %s – člen už %d měsíců", name, sn.MemberMilestone.Months), 46), clip(body, 52), "VĚRNÝ ČLEN"}, true
 	case "membershipGiftingEvent":
-		return chatItem{true, clip(fmt.Sprintf("★ %s daroval %d členství!", name, sn.Gifting.Count), 46), "Moc děkujeme za podporu!"}, true
+		return chatItem{true, clip(fmt.Sprintf("★ %s daroval %d členství!", name, sn.Gifting.Count), 46), "Moc děkujeme za podporu!", "DÁREK"}, true
 	case "textMessageEvent":
 		if m.Author.IsOwner {
 			return chatItem{}, false // our own replies are already in the chat
@@ -336,7 +379,7 @@ func toItem(m liveMsg) (chatItem, bool) {
 		if body == "" || rude(body) || rude(name) {
 			return chatItem{}, false
 		}
-		return chatItem{false, name + " píše:", clip(body, 52)}, true
+		return chatItem{false, name + " píše:", clip(body, 52), ""}, true
 	}
 	return chatItem{}, false
 }
@@ -454,14 +497,23 @@ func (w *chatWatcher) run(ctx context.Context, st *store, live func() bool, logf
 		n := 0
 		if !first { // don't replay old messages after a start
 			for _, m := range r.Items {
+				if w.command(m) {
+					continue
+				}
 				if it, ok := toItem(m); ok {
 					w.push(it)
 					n++
+					if it.Super && w.pl != nil {
+						if pl := w.pl(); pl != nil {
+							pl.Thank()
+						}
+					}
 				}
 			}
 		}
 		first = false
 		w.setStatus(fmt.Sprintf("běží (%s)", time.Now().Format("15:04")))
+		w.updateStats(ctx, c, key)
 		d := time.Duration(r.PollMs) * time.Millisecond
 		if d < chatPollMin {
 			d = chatPollMin

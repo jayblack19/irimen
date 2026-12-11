@@ -47,7 +47,7 @@ func main() {
 	st := loadStore()
 	s := &server{st: st, eng: newEngine(st), quit: make(chan struct{})}
 	s.eng.logf("Gypsi Vibe Radio %s spuštěno.", appVersion)
-	s.eng.chat = &chatWatcher{}
+	s.eng.chat = &chatWatcher{pl: func() *Playlist { return s.eng.curPl.Load() }}
 	go s.eng.chat.run(context.Background(), st, s.eng.isLive, s.eng.logf)
 
 	mux := http.NewServeMux()

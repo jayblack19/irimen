@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/sha1"
+	_ "embed"
 	"fmt"
 	"io"
 	"os"
@@ -75,13 +76,20 @@ var textSlots = map[string]int{
 	"np.txt": 192, "label.txt": 160, "next.txt": 352,
 	"barfg.txt": 128, "time.txt": 32, "clock.txt": 8,
 	"chatn.txt": 128, "chatm.txt": 192, "supn.txt": 128, "supm.txt": 192,
+	"supnh.txt": 128, "supmh.txt": 192, "supb.txt": 96, "supk.txt": 96, "supf.txt": 8,
+	"support.txt": 160, "support2.txt": 160, "vote.txt": 160, "stats.txt": 128, "prem.txt": 160,
 }
 
 // nulPadded files are padded with NUL bytes instead of spaces: drawtext
 // stops at the first NUL, so the text width (tw) is the real width and an
 // empty file has tw=0, which the filter graph uses to hide the box.
 func nulPadded(name string) bool {
-	return strings.HasPrefix(name, "chat") || strings.HasPrefix(name, "sup")
+	for _, p := range []string{"chat", "sup", "vote", "stats", "prem"} {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func padText(name, text string) []byte {
@@ -170,10 +178,12 @@ func prepareOverlayFiles(c Config) error {
 		nx = strings.TrimSpace(string(b))
 	}
 	writeText(filepath.Join(rd, "next.txt"), nx)
-	for _, f := range []string{"chatn.txt", "chatm.txt", "supn.txt", "supm.txt"} {
+	for _, f := range append([]string{"chatn.txt", "chatm.txt", "vote.txt", "stats.txt", "prem.txt"}, superFiles...) {
 		writeText(filepath.Join(rd, f), "")
 	}
 	writeText(filepath.Join(rd, "support.txt"), clip(c.SupportLine, 70))
+	writeText(filepath.Join(rd, "support2.txt"), requestHint(c))
+	os.WriteFile(filepath.Join(rd, "qr_prani.png"), qrPrani, 0o644)
 	return nil
 }
 
@@ -223,20 +233,37 @@ func filterGraph(c Config) string {
 		dt("DejaVuSans-Bold.ttf", "barfg.txt", px(16), "0xFFC83D", is(38), "h-"+is(70), ""),
 		dt("DejaVuSans-Bold.ttf", "time.txt", px(16), "white", is(40+barLen*12.3+16), "h-"+is(70), ""),
 	}
-	// support line + live chat / Super Chat boxes, right side under the LIVE badge
+	hide := func(x string) string { return "'if(lt(tw,2),-4000," + x + ")'" }
+	box := func(col string) string {
+		return fmt.Sprintf(":box=1:boxcolor=%s:boxborderw=%d", col, px(9))
+	}
+	// support line and the song-request hint take turns under the LIVE badge
 	if strings.TrimSpace(c.SupportLine) != "" {
-		texts = append(texts, dt("DejaVuSans-Bold.ttf", "support.txt", px(17), "0xFFC83D", "w-tw-"+is(36), is(86), fmt.Sprintf(":box=1:boxcolor=black@0.55:boxborderw=%d", px(6))))
+		texts = append(texts, dt("DejaVuSans-Bold.ttf", "support.txt", px(17), "0xFFC83D", hide("w-tw-"+is(36)), is(86),
+			fmt.Sprintf(":box=1:boxcolor=black@0.55:boxborderw=%d", px(6))+requestEnable(c, false)))
 	}
 	if c.ChatOverlay {
-		hide := func(x string) string { return "'if(lt(tw,2),-4000," + x + ")'" }
-		box := func(col string) string {
-			return fmt.Sprintf(":box=1:boxcolor=%s:boxborderw=%d", col, px(9))
-		}
 		texts = append(texts,
+			dt("DejaVuSans-Bold.ttf", "support2.txt", px(17), "white", hide("w-tw-"+is(36)), is(86),
+				fmt.Sprintf(":box=1:boxcolor=0x0B1A3A@0.85:boxborderw=%d", px(6))+requestEnable(c, true)),
+			// left column: viewers/subscribers, premiere countdown, chat vote
+			dt("DejaVuSans-Bold.ttf", "stats.txt", px(16), "white", hide(is(38)), is(100), fmt.Sprintf(":box=1:boxcolor=black@0.55:boxborderw=%d", px(6))),
+			dt("DejaVuSans-Bold.ttf", "prem.txt", px(19), "0x1A1000", hide(is(44)), is(204), box("0xFFC83D@0.96")+":shadowx=0:shadowy=0"),
+			dt("DejaVuSans-Bold.ttf", "vote.txt", px(20), "white", hide(is(44)), is(250), box("0xC8102E@0.92")),
+			// chat messages
 			dt("DejaVuSans-Bold.ttf", "chatn.txt", px(18), "0xFFC83D", hide("w-tw-"+is(36)), is(122), box("0x0B1A3A@0.90")),
 			dt("DejaVuSans-Bold.ttf", "chatm.txt", px(22), "white", hide("w-tw-"+is(36)), is(156), box("0x0B1A3A@0.90")),
-			dt("DejaVuSans-Bold.ttf", "supn.txt", px(20), "0x1A1000", hide("w-tw-"+is(36)), is(122), box("0xFFC83D@0.97")+":shadowx=0:shadowy=0"),
-			dt("DejaVuSans-Bold.ttf", "supm.txt", px(22), "0x1A1000", hide("w-tw-"+is(36)), is(158), box("0xFFE9A8@0.97")+":shadowx=0:shadowy=0"),
+			// Super Chat: screen flash, pulsing banner, blinking gold/white box, twinkling stars
+			fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:textfile=supf.txt:reload=1:expansion=none:fontsize=%d:fontcolor=white@0:x=%s:y=(h-th)/2:box=1:boxcolor=0xFFE9A8@0.38:boxborderw=%d",
+				px(20), hide("(w-tw)/2"), px(1400)),
+			dt("DejaVuSans-Bold.ttf", "supb.txt", px(25), "0xFFC83D", hide("w-tw-"+is(36)), is(78),
+				fmt.Sprintf(":alpha='0.45+0.55*abs(sin(t*4.5))':box=1:boxcolor=0x0B1A3A@0.85:boxborderw=%d", px(5))),
+			dt("DejaVuSans-Bold.ttf", "supn.txt", px(20), "0x1A1000", hide("w-tw-"+is(36)), is(126), box("0xFFC83D@0.97")+":shadowx=0:shadowy=0"),
+			dt("DejaVuSans-Bold.ttf", "supm.txt", px(22), "0x1A1000", hide("w-tw-"+is(36)), is(162), box("0xFFE9A8@0.97")+":shadowx=0:shadowy=0"),
+			dt("DejaVuSans-Bold.ttf", "supnh.txt", px(20), "0xA0700A", hide("w-tw-"+is(36)), is(126), box("white@0.98")+":shadowx=0:shadowy=0"),
+			dt("DejaVuSans-Bold.ttf", "supmh.txt", px(22), "0xA0700A", hide("w-tw-"+is(36)), is(162), box("white@0.98")+":shadowx=0:shadowy=0"),
+			dt("DejaVuSans-Bold.ttf", "supk.txt", px(28), "0xFFE9A8", hide("w-tw-"+is(40)), is(198), ":alpha='abs(sin(t*6))'"),
+			dt("DejaVuSans-Bold.ttf", "supk.txt", px(16), "0xFFC83D", hide("w-tw-"+is(58)), is(206), ":alpha='abs(cos(t*5))'"),
 		)
 	}
 	// call to action: one static file per promo, each shown in its turn
@@ -246,7 +273,19 @@ func filterGraph(c Config) string {
 			fmt.Sprintf(":box=1:boxcolor=0x0B1A3A@0.90:boxborderw=%d:alpha='%s':enable='gte(mod(t,%d),%d)*lt(mod(t,%d),%d)'", px(14), fade, P*n, P*i, P*n, P*(i+1))),
 			":reload=1", "", 1))
 	}
-	g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
+	if c.ChatOverlay {
+		// QR code for songs on request: 40 s every 5 minutes, right side
+		qr := px(150)
+		on := "enable='lt(mod(t,300),40)'"
+		g = append(g,
+			fmt.Sprintf("movie=qr_prani.png,scale=%d:%d:flags=neighbor,format=rgba,pad=%d:%d:%d:%d:color=white[qr]", qr, qr, qr+px(12), qr+px(12), px(6), px(6)),
+			fmt.Sprintf("[bg2][qr]overlay=x=W-w-%d:y=%d:eof_action=repeat:%s[bg3]", px(36), px(276), on))
+		texts = append(texts, fmt.Sprintf("drawtext=fontfile=DejaVuSans-Bold.ttf:text='PÍSNIČKA NA PŘÁNÍ':fontsize=%d:fontcolor=0x1A1000:x=w-tw-%d:y=%d:box=1:boxcolor=0xFFC83D@0.97:boxborderw=%d:%s",
+			px(17), px(36), px(246), px(6), on))
+		g = append(g, "[bg3]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
+	} else {
+		g = append(g, "[bg2]"+strings.Join(texts, ",")+",scale=out_range=tv,format=yuv420p[v]")
+	}
 	return strings.Join(g, ";")
 }
 
@@ -495,4 +534,18 @@ func adoptOldBackground(c Config, imgs []string, out string) bool {
 		}
 	}
 	return false
+}
+
+//go:embed qr_prani.png
+var qrPrani []byte
+
+// requestEnable alternates the support line and the request hint (20 s each).
+func requestEnable(c Config, hint bool) string {
+	if !c.ChatOverlay {
+		return ""
+	}
+	if hint {
+		return ":enable='gte(mod(t,40),20)'"
+	}
+	return ":enable='lt(mod(t,40),20)'"
 }
