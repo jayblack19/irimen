@@ -77,6 +77,10 @@ type Playlist struct {
 	thanks      []string // subfolder thanksDirName
 	forceStyle  string   // style folder chosen by a chat vote for the next block
 	blockEnding bool     // the song now playing is the last of its block
+	// premieres of unreleased songs (subfolder novinkyDirName)
+	nov       *novinky
+	novIdx    int
+	playedNov map[string]bool
 }
 
 // thanksDirName holds spoken thanks ("Děkujeme za Superchat!"), played after
@@ -129,7 +133,7 @@ func newPlaylist(c Config) *Playlist {
 		shuffle: c.Shuffle, titles: map[string]string{}, durs: map[string]float64{},
 		styles: c.StyleBlocks, blockSize: c.BlockSize,
 		rnd:      rand.New(rand.NewSource(time.Now().UnixNano())),
-		lastHour: -1, now: time.Now, playedTimed: map[string]bool{},
+		lastHour: -1, now: time.Now, playedTimed: map[string]bool{}, playedNov: map[string]bool{},
 	}
 }
 
@@ -138,9 +142,10 @@ func (p *Playlist) refill() {
 	files := scanFiles(p.musicDir, audioExt)
 	p.total = len(files)
 	p.jingles, p.intros, p.hours, p.thanks = nil, map[string][]string{}, map[int][]string{}, nil
+	p.nov = loadNovinky(p.jingleDir)
 	for _, j := range scanFiles(p.jingleDir, audioExt) {
-		if inSubdir(p.jingleDir, j, specialDirName) {
-			continue // special programs are handled separately
+		if inSubdir(p.jingleDir, j, specialDirName) || inSubdir(p.jingleDir, j, novinkyDirName) {
+			continue // special programs and premieres are handled separately
 		} else if inSubdir(p.jingleDir, j, thanksDirName) {
 			p.thanks = append(p.thanks, j)
 		} else if inSubdir(p.jingleDir, j, hoursDirName) {
@@ -259,6 +264,14 @@ func (p *Playlist) Next() *Track {
 	}
 	if pr := p.activeProgram(); pr != nil {
 		if t := p.nextInProgram(pr); t != nil {
+			return t
+		}
+	}
+	if p.nov == nil && p.total == 0 {
+		p.refill()
+	}
+	if key := p.dueNovinka(); key != "" {
+		if t := p.nextNovinka(key); t != nil {
 			return t
 		}
 	}
