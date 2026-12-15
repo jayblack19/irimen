@@ -81,6 +81,11 @@ type Playlist struct {
 	nov       *novinky
 	novIdx    int
 	playedNov map[string]bool
+	// premiere announcements (announceDirName) and one-off items (timedDirName)
+	ann      []stamped
+	timed    []stamped
+	playedAt    map[string]bool
+	stampLoaded time.Time
 }
 
 // thanksDirName holds spoken thanks ("Děkujeme za Superchat!"), played after
@@ -133,7 +138,7 @@ func newPlaylist(c Config) *Playlist {
 		shuffle: c.Shuffle, titles: map[string]string{}, durs: map[string]float64{},
 		styles: c.StyleBlocks, blockSize: c.BlockSize,
 		rnd:      rand.New(rand.NewSource(time.Now().UnixNano())),
-		lastHour: -1, now: time.Now, playedTimed: map[string]bool{}, playedNov: map[string]bool{},
+		lastHour: -1, now: time.Now, playedTimed: map[string]bool{}, playedNov: map[string]bool{}, playedAt: map[string]bool{},
 	}
 }
 
@@ -146,6 +151,8 @@ func (p *Playlist) refill() {
 	for _, j := range scanFiles(p.jingleDir, audioExt) {
 		if inSubdir(p.jingleDir, j, specialDirName) || inSubdir(p.jingleDir, j, novinkyDirName) {
 			continue // special programs and premieres are handled separately
+		} else if inSubdir(p.jingleDir, j, announceDirName) || inSubdir(p.jingleDir, j, timedDirName) {
+			continue // see ohlaseni.go
 		} else if inSubdir(p.jingleDir, j, thanksDirName) {
 			p.thanks = append(p.thanks, j)
 		} else if inSubdir(p.jingleDir, j, hoursDirName) {
@@ -163,6 +170,7 @@ func (p *Playlist) refill() {
 			p.jingles = append(p.jingles, j)
 		}
 	}
+	p.loadStamped()
 	if len(files) == 0 {
 		return
 	}
@@ -270,6 +278,13 @@ func (p *Playlist) Next() *Track {
 	if p.nov == nil && p.total == 0 {
 		p.refill()
 	}
+	if p.now().Sub(p.stampLoaded) > 10*time.Minute {
+		p.loadStamped() // new announcements count without waiting for the next round
+	}
+	if f := p.dueTimed(); f != "" {
+		p.sinceJingle = 0
+		return &Track{Path: f, Jingle: true}
+	}
 	if key := p.dueNovinka(); key != "" {
 		if t := p.nextNovinka(key); t != nil {
 			return t
@@ -278,9 +293,19 @@ func (p *Playlist) Next() *Track {
 	if h := p.now().In(pragueLoc).Hour(); h != p.lastHour {
 		first := p.lastHour < 0
 		p.lastHour = h
-		if hs := p.hours[h]; !first && len(hs) > 0 {
-			p.sinceJingle = 0
-			return &Track{Path: hs[p.rnd.Intn(len(hs))], Jingle: true}
+		if !first {
+			ann := p.dueAnnouncement()
+			if hs := p.hours[h]; len(hs) > 0 {
+				if ann != "" {
+					p.extra = append(p.extra, ann) // right after the time call
+				}
+				p.sinceJingle = 0
+				return &Track{Path: hs[p.rnd.Intn(len(hs))], Jingle: true}
+			}
+			if ann != "" {
+				p.sinceJingle = 0
+				return &Track{Path: ann, Jingle: true}
+			}
 		}
 	}
 	if p.jingleEvery > 0 && p.sinceJingle >= p.jingleEvery && len(p.jingles) > 0 {
