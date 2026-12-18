@@ -122,7 +122,7 @@ var defaultPromos = []string{
 	"Líbí se ti rádio? Dej ODBĚR a zapni zvoneček!",
 	"Staň se ČLENEM kanálu: tlačítko Připojit se pod videem",
 	"VIP členové si můžou přát písničku",
-	"Pomoz nám dojít k 5 000 odběratelům!",
+	"Pomozte nám k 5 000! Odebírej rodinu Gypsi Vibe",
 	"Seriál Šéfové z Gypsi Vibe: nový díl každou neděli ve 20:00",
 	"Napiš do chatu, odkud posloucháš!",
 	"Dej LIKE, ať nás najde víc lidí",

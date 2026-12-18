@@ -277,7 +277,12 @@ func statsLine(viewers, subs int, subsKnown bool) string {
 	}
 	if subsKnown && subs > 0 {
 		m := nextMilestone(subs)
-		parts = append(parts, fmt.Sprintf("do %s odběratelů chybí %s", thousands(m), thousands(m-subs)))
+		if left := m - subs; left <= 300 {
+			// last stretch before a milestone: turn the counter into a call to help
+			parts = append(parts, fmt.Sprintf("Pomozte nám k %s! Chybí jen %s – odebírej rodinu Gypsi Vibe", thousands(m), thousands(left)))
+		} else {
+			parts = append(parts, fmt.Sprintf("do %s odběratelů chybí %s", thousands(m), thousands(left)))
+		}
 	}
 	if len(parts) == 0 {
 		return ""

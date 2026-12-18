@@ -81,8 +81,11 @@ func TestRequestParse(t *testing.T) {
 	if thousands(5000) != "5 000" || thousands(123456) != "123 456" || thousands(999) != "999" {
 		t.Error("thousands")
 	}
-	if s := statsLine(23, 4712, true); s != "▶ Posloucháte nás: 23 • do 5 000 odběratelů chybí 288" {
+	if s := statsLine(23, 4612, true); s != "▶ Posloucháte nás: 23 • do 5 000 odběratelů chybí 388" {
 		t.Error(s)
+	}
+	if s := statsLine(0, 4902, true); s != "▶ Pomozte nám k 5 000! Chybí jen 98 – odebírej rodinu Gypsi Vibe" {
+		t.Fatalf("last stretch: %q", s)
 	}
 	if nextMilestone(5000) != 10000 {
 		t.Error("milestone")
