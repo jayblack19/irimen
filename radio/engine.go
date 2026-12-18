@@ -338,7 +338,9 @@ func (e *Engine) announce(c Config, tr *Track, pl *Playlist) {
 		label += "  •  " + strings.ToUpper(clip(tr.Style, 40))
 	}
 	updateText(filepath.Join(rd, "label.txt"), label)
-	if next != "" {
+	if tr.Note != "" {
+		updateText(filepath.Join(rd, "next.txt"), clip(tr.Note, 70))
+	} else if next != "" {
 		updateText(filepath.Join(rd, "next.txt"), "Další: "+clip(next, 70))
 	} else {
 		updateText(filepath.Join(rd, "next.txt"), " ")

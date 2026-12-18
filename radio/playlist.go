@@ -24,6 +24,7 @@ type Track struct {
 	Title  string  `json:"title"`
 	Jingle bool    `json:"jingle"`
 	Style  string  `json:"style"`
+	Note   string  `json:"note,omitempty"` // replaces the "Další:" line while it plays
 	Dur    float64 `json:"dur"`
 }
 
@@ -79,11 +80,12 @@ type Playlist struct {
 	blockEnding bool     // the song now playing is the last of its block
 	// premieres of unreleased songs (subfolder novinkyDirName)
 	nov       *novinky
-	novIdx    int
+	novPos    map[string]int // next song per novinky group (kept across rescans)
+	novTurn   int
 	playedNov map[string]bool
 	// premiere announcements (announceDirName) and one-off items (timedDirName)
-	ann      []stamped
-	timed    []stamped
+	ann         []stamped
+	timed       []stamped
 	playedAt    map[string]bool
 	stampLoaded time.Time
 }
@@ -138,7 +140,7 @@ func newPlaylist(c Config) *Playlist {
 		shuffle: c.Shuffle, titles: map[string]string{}, durs: map[string]float64{},
 		styles: c.StyleBlocks, blockSize: c.BlockSize,
 		rnd:      rand.New(rand.NewSource(time.Now().UnixNano())),
-		lastHour: -1, now: time.Now, playedTimed: map[string]bool{}, playedNov: map[string]bool{}, playedAt: map[string]bool{},
+		lastHour: -1, now: time.Now, playedTimed: map[string]bool{}, playedNov: map[string]bool{}, novPos: map[string]int{}, playedAt: map[string]bool{},
 	}
 }
 
