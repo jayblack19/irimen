@@ -1,0 +1,6 @@
+{"clips": [
+ {"img":"m0_housle.jpg","out":"M01_housle","prompt":"A Romani violinist plays the violin passionately, the bow moves fast across the strings, his fingers press the strings, his head sways to the rhythm, golden sunset in the village, a wine-red lowrider blurred behind him, slow camera push-in, cinematic, realistic, smooth motion"},
+ {"img":"m1_cimbal.jpg","out":"M02_cimbal","prompt":"Close-up of hands playing a cimbalom, the two felt mallets bounce rapidly on the strings in rhythm, warm sunset light, dust sparkles in the air, slow camera slide, cinematic, realistic, smooth motion"},
+ {"img":"m2_klavesy.jpg","out":"M03_klavesy","prompt":"A Romani keyboard player plays a vintage synthesizer and Rhodes piano with both hands, fingers move on the keys, he nods his head to the groove with the talkbox tube in his mouth, string lights glow in the evening village, cinematic, realistic, smooth motion"},
+ {"img":"m3_kapela.jpg","out":"M04_kapela","prompt":"A Romani band plays on the village street: the violinist bows, the woman strikes the cimbalom with mallets, the keyboard player plays, the bass guitarist plays and nods, people around clap their hands and dance, a wine-red lowrider parked beside, golden light, cinematic, realistic, smooth motion"}
+]}
